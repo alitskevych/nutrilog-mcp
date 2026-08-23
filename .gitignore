@@ -1,0 +1,20 @@
+# secrets
+.env
+*.local.json
+agent/mcp_config.local.json
+
+# personal / sensitive — NEVER commit
+data/private/
+data/whoop/*.csv
+!data/whoop/synthetic_*.csv
+real-vault/
+
+# runtime state
+*.sqlite
+*.sqlite-journal
+data/off/cache/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.DS_Store

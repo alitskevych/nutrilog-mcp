@@ -1,0 +1,1167 @@
+<title>Nutrilog MCP</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&family=PT+Serif:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* ============ tokens ============ */
+:root{
+  --paper:#F7F7F5;
+  --paper-2:#EFEFEC;
+  --paper-3:#E5E5E1;
+  --ink:#16191A;
+  --ink-soft:#5C6462;
+  --ink-faint:#8B9290;
+  --rule:#16191A;
+  --rule-hair:rgba(22,25,26,.16);
+  --moss:#3D6B52;
+  --moss-bg:rgba(61,107,82,.10);
+  --ochre:#8A6714;
+  --ochre-bg:rgba(138,103,20,.12);
+  --brick:#9E3A28;
+  --brick-bg:rgba(158,58,40,.10);
+  --code-bg:#EDEDE9;
+
+  --sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
+  --serif:"PT Serif",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono","SF Mono",Menlo,Consolas,monospace;
+
+  --measure:68ch;
+  --s1:.35rem; --s2:.7rem; --s3:1.1rem; --s4:1.7rem; --s5:2.6rem; --s6:4rem;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#101312;
+    --paper-2:#171B1A;
+    --paper-3:#1F2423;
+    --ink:#E9EAE7;
+    --ink-soft:#9AA3A0;
+    --ink-faint:#6B7371;
+    --rule:#E9EAE7;
+    --rule-hair:rgba(233,234,231,.18);
+    --moss:#7FB795;
+    --moss-bg:rgba(127,183,149,.13);
+    --ochre:#D8A94A;
+    --ochre-bg:rgba(216,169,74,.13);
+    --brick:#E0705A;
+    --brick-bg:rgba(224,112,90,.13);
+    --code-bg:#1A1F1E;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#101312;
+  --paper-2:#171B1A;
+  --paper-3:#1F2423;
+  --ink:#E9EAE7;
+  --ink-soft:#9AA3A0;
+  --ink-faint:#6B7371;
+  --rule:#E9EAE7;
+  --rule-hair:rgba(233,234,231,.18);
+  --moss:#7FB795;
+  --moss-bg:rgba(127,183,149,.13);
+  --ochre:#D8A94A;
+  --ochre-bg:rgba(216,169,74,.13);
+  --brick:#E0705A;
+  --brick-bg:rgba(224,112,90,.13);
+  --code-bg:#1A1F1E;
+}
+
+/* ============ base ============ */
+*{box-sizing:border-box}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--serif);
+  font-size:17px;
+  line-height:1.65;
+  margin:0;
+  padding:var(--s5) 1.25rem var(--s6);
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:min(1120px,100%);margin:0 auto;display:flex;flex-direction:column;gap:var(--s5)}
+.prose{max-width:var(--measure)}
+p{margin:0 0 var(--s3)}
+p:last-child{margin-bottom:0}
+a{color:var(--ink);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--moss);outline-offset:3px}
+strong{font-weight:700}
+em{font-style:italic}
+
+/* ============ masthead ============ */
+.masthead{border-top:6px solid var(--rule);padding-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.eyebrow{font-family:var(--sans);font-size:.7rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
+h1{font-family:var(--sans);font-weight:700;font-size:clamp(2rem,5vw,3.1rem);line-height:1.04;letter-spacing:-.022em;margin:0;text-wrap:balance}
+.standfirst{font-size:1.12rem;color:var(--ink-soft);max-width:60ch;margin:0}
+.meta{font-family:var(--mono);font-size:.75rem;color:var(--ink-faint);display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;border-top:1px solid var(--rule-hair);padding-top:var(--s2)}
+
+/* ============ toc ============ */
+.toc{background:var(--paper-2);border:1px solid var(--rule-hair);padding:var(--s3) var(--s4)}
+.toc ol{font-family:var(--sans);font-size:.92rem;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.45rem 2rem}
+.toc a{display:flex;gap:.6rem;text-decoration:none;color:var(--ink);padding:.15rem 0;border-bottom:1px solid transparent}
+.toc a:hover{border-bottom-color:var(--rule-hair)}
+.toc .num{font-family:var(--mono);color:var(--ink-faint);font-size:.8rem;padding-top:.12rem}
+
+/* ============ sections ============ */
+section{border-top:3px solid var(--rule);padding-top:var(--s3);display:flex;flex-direction:column;gap:var(--s3)}
+.shead{display:flex;flex-direction:column;gap:var(--s1)}
+h2{font-family:var(--sans);font-weight:700;font-size:clamp(1.35rem,2.7vw,1.85rem);line-height:1.14;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h3{font-family:var(--sans);font-weight:600;font-size:1.06rem;letter-spacing:-.005em;margin:var(--s3) 0 0;text-wrap:balance}
+h4{font-family:var(--sans);font-weight:600;font-size:.9rem;letter-spacing:.01em;margin:var(--s2) 0 0;color:var(--ink-soft)}
+.snum{font-family:var(--mono);font-size:.78rem;color:var(--ink-faint);letter-spacing:.04em}
+
+/* ============ lists ============ */
+ul,ol.plain{max-width:var(--measure);margin:0;padding-left:1.15rem}
+li{margin-bottom:.4rem}
+li:last-child{margin-bottom:0}
+ul.tight li{margin-bottom:.2rem}
+ul.bare{list-style:none;padding-left:0}
+ul.bare>li{padding-left:1.15rem;position:relative}
+ul.bare>li::before{content:"—";position:absolute;left:0;color:var(--ink-faint);font-family:var(--mono);font-size:.85em}
+
+/* ============ tables ============ */
+.tw{overflow-x:auto;border:1px solid var(--rule-hair);background:var(--paper-2)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.845rem;line-height:1.5;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-family:var(--sans);font-size:.72rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-soft);padding:.65rem .8rem;border-bottom:1px solid var(--rule-hair)}
+th{text-align:left;font-weight:600;font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft);padding:.6rem .8rem;border-bottom:2px solid var(--rule);vertical-align:bottom;white-space:nowrap}
+td{padding:.6rem .8rem;border-bottom:1px solid var(--rule-hair);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td code,th code{font-size:.9em}
+.num-col{text-align:right;font-family:var(--mono)}
+td.k{font-family:var(--sans);font-weight:600;white-space:nowrap}
+
+/* ============ status ============ */
+.pill{display:inline-flex;align-items:center;gap:.35rem;font-family:var(--sans);font-size:.68rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:.16rem .45rem;white-space:nowrap;border:1px solid}
+.pill::before{content:"";width:.42rem;height:.42rem;flex:none}
+.ok{color:var(--moss);border-color:var(--moss);background:var(--moss-bg)}
+.ok::before{background:var(--moss)}
+.warn{color:var(--ochre);border-color:var(--ochre);background:var(--ochre-bg)}
+.warn::before{background:var(--ochre)}
+.bad{color:var(--brick);border-color:var(--brick);background:var(--brick-bg)}
+.bad::before{background:var(--brick)}
+.neutral{color:var(--ink-soft);border-color:var(--rule-hair);background:transparent}
+.neutral::before{background:var(--ink-faint)}
+
+/* ============ code ============ */
+.codewrap{overflow-x:auto;background:var(--code-bg);border-left:3px solid var(--ink-faint)}
+pre{margin:0;padding:var(--s3);font-family:var(--mono);font-size:.79rem;line-height:1.6}
+code{font-family:var(--mono);font-size:.86em;background:var(--code-bg);padding:.08em .28em}
+pre code{background:none;padding:0;font-size:1em}
+.cap{font-family:var(--sans);font-size:.74rem;color:var(--ink-faint);margin:0}
+
+/* ============ callout ============ */
+.note{border-left:3px solid var(--ink);background:var(--paper-2);padding:var(--s3);max-width:var(--measure);display:flex;flex-direction:column;gap:var(--s2)}
+.note.risk{border-left-color:var(--brick)}
+.note.warnbox{border-left-color:var(--ochre)}
+.note .lbl{font-family:var(--sans);font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+.note p{font-size:.96rem}
+
+/* ============ contract card ============ */
+.contract{border:2px solid var(--rule);background:var(--paper-2);display:flex;flex-direction:column}
+.chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem .9rem;padding:var(--s2) var(--s3);border-bottom:2px solid var(--rule);background:var(--paper-3)}
+.chead .tname{font-family:var(--mono);font-size:1rem;font-weight:600}
+.chead .tkind{font-family:var(--sans);font-size:.68rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.crow{display:grid;grid-template-columns:minmax(120px,150px) 1fr;border-bottom:1px solid var(--rule-hair)}
+.crow:last-child{border-bottom:none}
+.crow>dt{font-family:var(--sans);font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);padding:var(--s2) var(--s3);border-right:1px solid var(--rule-hair);background:var(--paper-3)}
+.crow>dd{margin:0;padding:var(--s2) var(--s3);font-size:.94rem;min-width:0}
+.crow>dd>*+*{margin-top:.6rem}
+.crow>dd .codewrap{margin-left:calc(var(--s3)*-1);margin-right:calc(var(--s3)*-1)}
+@media (max-width:620px){
+  .crow{grid-template-columns:1fr}
+  .crow>dt{border-right:none;border-bottom:1px solid var(--rule-hair)}
+}
+dl{margin:0}
+
+/* ============ facts panel (label device) ============ */
+.panel{border:3px solid var(--rule);background:var(--paper-2);max-width:520px}
+.panel h3{font-family:var(--sans);font-size:1.3rem;font-weight:700;margin:0;padding:.5rem .8rem;letter-spacing:-.01em}
+.panel .thick{border-top:8px solid var(--rule)}
+.panel .row{display:flex;justify-content:space-between;gap:1rem;padding:.4rem .8rem;border-top:1px solid var(--rule-hair);font-family:var(--sans);font-size:.88rem}
+.panel .row .v{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.panel .row.total{border-top:4px solid var(--rule);font-weight:700;font-size:1rem}
+.panel .foot{padding:.5rem .8rem;border-top:1px solid var(--rule-hair);font-family:var(--sans);font-size:.72rem;color:var(--ink-soft)}
+
+/* ============ checklist ============ */
+.check{list-style:none;padding:0;margin:0;max-width:var(--measure);display:flex;flex-direction:column;gap:.1rem}
+.check li{display:grid;grid-template-columns:auto 1fr;gap:.7rem;align-items:start;padding:.5rem 0;border-bottom:1px solid var(--rule-hair);margin:0;font-size:.96rem}
+.check li:last-child{border-bottom:none}
+.check .box{width:.95rem;height:.95rem;border:2px solid var(--ink-soft);margin-top:.28rem}
+.check .t{font-family:var(--mono);font-size:.72rem;color:var(--ink-faint);display:block}
+
+/* ============ flow ============ */
+.flow{list-style:none;padding:0;margin:0;counter-reset:f;display:flex;flex-direction:column;gap:0}
+.flow>li{display:grid;grid-template-columns:2.1rem 1fr;gap:.85rem;padding:.6rem 0;border-bottom:1px solid var(--rule-hair);margin:0;font-size:.97rem}
+.flow>li:last-child{border-bottom:none}
+.flow>li::before{counter-increment:f;content:counter(f,decimal-leading-zero);font-family:var(--mono);font-size:.78rem;color:var(--ink-faint);padding-top:.25rem}
+.flow .br{font-family:var(--sans);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--moss);border:1px solid var(--moss);background:var(--moss-bg);padding:.05rem .35rem;margin-left:.4rem;white-space:nowrap}
+
+/* ============ tree ============ */
+.tree{font-family:var(--mono);font-size:.78rem;line-height:1.75;white-space:pre;overflow-x:auto;background:var(--code-bg);border-left:3px solid var(--ink-faint);padding:var(--s3);margin:0}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="wrap">
+
+<header class="masthead">
+  <div class="eyebrow">KSE AI Agentic School · MCP Integration · специфікація проєкту</div>
+  <h1>Nutrilog MCP</h1>
+  <p class="standfirst">Агент, що читає рукописний харчовий журнал з Obsidian, розв'язує його в перевірений ledger через власний MCP-сервер і повертає вердикт у ту саму нотатку.</p>
+  <div class="meta">
+    <span>ревізія 1.0 · 23.08.2026</span>
+    <span>дедлайн: кінець серпня 2026</span>
+    <span>верифіковано 7 агентами · 163 виклики</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Зміст">
+  <ol>
+    <li><a href="#s1"><span class="num">01</span><span>Вердикт аудиту</span></a></li>
+    <li><a href="#s2"><span class="num">02</span><span>Виправлення, що змінюють дизайн</span></a></li>
+    <li><a href="#s3"><span class="num">03</span><span>Архітектура і межі</span></a></li>
+    <li><a href="#s4"><span class="num">04</span><span>Дані, джерела, ліцензії</span></a></li>
+    <li><a href="#s5"><span class="num">05</span><span>Контракти інструментів</span></a></li>
+    <li><a href="#s6"><span class="num">06</span><span>Помилка vs порожній результат</span></a></li>
+    <li><a href="#s7"><span class="num">07</span><span>Структура репозиторію</span></a></li>
+    <li><a href="#s8"><span class="num">08</span><span>Демо-дані й агентний флоу</span></a></li>
+    <li><a href="#s9"><span class="num">09</span><span>Матриця відповідності</span></a></li>
+    <li><a href="#s10"><span class="num">10</span><span>Чекліст захисту</span></a></li>
+  </ol>
+</nav>
+
+<section id="s1">
+  <div class="shead"><div class="snum">§ 01</div><h2>Вердикт аудиту</h2></div>
+
+  <div class="prose">
+    <p>Незалежна оцінка дизайну <em>як він був описаний</em>, за рубрикою завдання. Втрати майже не там, де цікаво працювати: інженерна частина — набір туліс, схеми, агентний флоу — це 32 бали зі 100, і вона набирає 30. Решта — проза й режисура демо.</p>
+  </div>
+
+  <div class="panel">
+    <h3>Оцінка дизайну</h3>
+    <div class="thick"></div>
+    <div class="row"><span>MCP-архітектура і протокол</span><span class="v">23 / 25</span></div>
+    <div class="row"><span>Документація і rationale</span><span class="v">19 / 25</span></div>
+    <div class="row"><span>Дизайн туліс і схем</span><span class="v">17 / 18</span></div>
+    <div class="row"><span>Інтеграція у флоу</span><span class="v">13 / 14</span></div>
+    <div class="row"><span>Готовий сервер + фейл</span><span class="v">5 / 10</span></div>
+    <div class="row"><span>Операційна надійність</span><span class="v">6 / 8</span></div>
+    <div class="row total"><span>Разом</span><span class="v">78 / 100</span></div>
+    <div class="foot">Правило мінімальної умови не спрацьовує. 4/4 туліси квaліфікуються, 3 з них не-retrieval при вимозі 2.</div>
+  </div>
+
+  <h3>Чотири блокери</h3>
+  <div class="tw">
+    <table>
+      <caption>Без цих — стеля 78, з ними — 92+</caption>
+      <thead><tr><th>Блокер</th><th>Ціна</th><th>Що робити</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="k">Немає фейлу <em>готового</em> сервера</td>
+          <td class="num-col">−5</td>
+          <td>Part A і пункт 9 демо вимагають збою саме Obsidian-конекції. У дизайні був описаний лише фейл власного сервера. Найдешевше: зіпсований <code>OBSIDIAN_API_KEY</code> → 401. Агент мусить <strong>перервати роботу</strong>, а не дописати вердикт із порожньої нотатки.</td>
+        </tr>
+        <tr>
+          <td class="k">Немає <code>outputSchema</code></td>
+          <td class="num-col">−3</td>
+          <td>Part B вимагає явні схеми <em>входу і виходу</em> для кожного туліса. <code>list_tools</code> віддає <code>outputSchema</code> лише якщо його оголосили — інакше генератор документації видасть порожню колонку й сам доведе невідповідність.</td>
+        </tr>
+        <tr>
+          <td class="k">Персональні медичні дані в репо</td>
+          <td class="num-col">fail</td>
+          <td>Умови прямо: «dedicated demonstration vault containing no sensitive notes; do not expose a personal vault». Whoop-експорт + журнал + стек + антропометрія = медична картка на публічному репо. Синтетична персона обов'язкова.</td>
+        </tr>
+        <tr>
+          <td class="k">Суперечність у праві запису</td>
+          <td class="num-col">−2</td>
+          <td>«Агент ніколи не торкається авторських секцій» проти кроку 3 «агент виправляє нотатку». Обидва не можуть бути правдою — і екзаменатор питанням «назви side effect» приходить точно сюди.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="lbl">Найбільша неочікувана втрата</div>
+    <p>Провенанс Obsidian-конекції. Схвалене посилання можна викликати як звичайний REST по HTTP — і це буде <em>налаштована, але не використана</em> MCP-конекція, тобто явно неприйнятна робота зі стелею 59. Виклик мусить іти через MCP.</p>
+  </div>
+
+  <div class="note">
+    <div class="lbl">Зарезервована тема — ризик низький</div>
+    <p>Зарезервований проєкт — оптимізатор, що <em>володіє змінною</em>, запускає прогони й дає результатам обирати наступну варіацію, накопичуючи лог. Nutrilog нічого не запускає, не володіє жодною змінною, звіряє написаний людиною день із <em>фіксованими опублікованими</em> референсами, які не має влади змінити, і віддає вердикт одного дня, який перезаписується, а не накопичується. Один абзац у rationale — достатня страховка. Справжній запобіжник: <strong>ніколи не додавати міжденне порівняння інтервенцій</strong> («два тижні дефіцит A, потім B, подивимось що спрацювало») — ось це зробило б заперечення справедливим.</p>
+  </div>
+</section>
+
+<section id="s2">
+  <div class="shead"><div class="snum">§ 02</div><h2>Виправлення, що змінюють дизайн</h2></div>
+  <div class="prose">
+    <p>Це не косметика. Кожен пункт нижче — те, що я раніше сформулював неправильно, і що зламало б або розрахунок, або відповідь на захисті.</p>
+  </div>
+
+  <h3>2.1 Whoop: подвійний облік базального метаболізму</h3>
+  <div class="note risk">
+    <div class="lbl">Було неправильно</div>
+    <p>Я казав «BMR за Mifflin + <em>активні</em> калорії з Whoop». Такої колонки не існує. Whoop віддає <strong>тільки повні</strong> добові витрати: <code>Energy burned (cal)</code> у <code>physiological_cycles.csv</code> — це базальний метаболізм плюс надбавка від пульсу за весь цикл, включно зі сном. Whoop сам оцінює BMR із профілю й додає функцію пульсу згори.</p>
+    <p>Додавання цієї цифри до власного Mifflin роздуває витрати приблизно в <strong>1.6–1.75×</strong>, бо BMR — це 60–75% TDEE. Це помилка в ядрі, а не округлення: дефіцит, макро-цілі й кожне число далі — хибні.</p>
+  </div>
+
+  <p>Тому <code>expenditure_model</code> стає явним enum у схемі, з трьома взаємовиключними режимами:</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Режим</th><th>Формула</th><th>Коли</th></tr></thead>
+      <tbody>
+        <tr><td class="k"><code>whoop_tdee</code></td><td>TDEE = <code>Energy burned</code> напряму; Mifflin лише як sanity-check</td><td>найпростіший, найчесніший</td></tr>
+        <tr><td class="k"><code>mifflin_only</code></td><td>TDEE = BMR × множник активності</td><td>fallback на дні без Whoop-даних</td></tr>
+        <tr><td class="k"><code>reconciled</code></td><td>активність = <code>Energy burned</code> − Mifflin BMR, пропорційно тривалості циклу; кламп на 0, негативні — прапорцем</td><td>дефолт; розкладає TDEE на компоненти без подвійного обліку</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="cap">Не сумуй <code>workouts.csv</code> ні в один із режимів: у моделі Whoop кожен рядок тренування несе й базальну складову за свою тривалість, тому сума тренувань і добового тоталу подвоює ще раз.</p>
+
+  <h3>2.2 Whoop: цикли — не календарні дні</h3>
+  <p>Рядок у <code>physiological_cycles.csv</code> — це цикл <em>від засинання до засинання</em>. Тому календарна дата може мати два цикли або жодного (переліт, зміна графіка, безсонна ніч), а найсвіжіший цикл має порожні <code>Cycle end time</code> і <code>Day Strain</code>.</p>
+  <ul class="bare">
+    <li>Ключ дня визначається явно: <strong>локальна дата <code>Wake onset</code></strong>.</li>
+    <li>Таймстемпи парсяться як naive wall-clock, зсув <code>Cycle timezone</code> віднімається окремо; зберігаються обидва значення.</li>
+    <li>Неповний останній цикл відкидається або явно позначається.</li>
+    <li>Один цикл на ключ дня — це <em>assert</em>, порушення випливають у вихід (<code>TWO_CYCLES_FOR_DATE</code>), а не агрегуються тихо.</li>
+  </ul>
+
+  <h3>2.3 Whoop: заголовок колонки залежить від локалі</h3>
+  <p>У різних локалях це кілокалорії або кілоджоулі. Парсер, зашитий на <code>Energy burned (cal)</code>, або впаде на не-US експорті, або — гірше — прочитає кДж як ккал і завищить усе в <strong>4.184×</strong>. Матчити регістронезалежно по варіантах <code>cal | kcal | kilocalories | kj | kilojoules</code>, ділити на 4.184 при кДж, і <strong>падати гучно</strong> на невідомому заголовку замість дефолту в ккал.</p>
+
+  <div class="note warnbox">
+    <div class="lbl">Логістика, замовити першим</div>
+    <p>Whoop дає <strong>один експорт на 24 години</strong>, доставка асинхронна на email. Помилка в запиті або запізніле усвідомлення, що бракує поля, коштує повний день графіка. Замов експорт <em>до</em> першого рядка коду, перевір наявність усіх чотирьох CSV і — головне — фактичне написання та одиницю <code>Energy burned</code>.</p>
+  </div>
+
+  <h3>2.4 Obsidian: схвалене посилання <em>вже є</em> MCP-сервером</h3>
+  <div class="note">
+    <div class="lbl">Найважливіша знахідка</div>
+    <p>Раніше я припускав, що за схваленим посиланням лежить лише плагін, і що доведеться шукати сторонню MCP-обгортку — з ризиком «unverifiable substitute». Це вже не так. Репозиторій тепер <strong>і те, й інше</strong>: плагін, який <em>сам</em> піднімає MCP-сервер. Його перейменували на «Local REST API with MCP» у v4.1.1 (27.05.2026), MCP-інструментарій розвивався до v5.1.0 (01.08.2026), сервер віддається на <code>/mcp/</code> через Streamable HTTP <em>зсередини Obsidian</em>.</p>
+    <p>Практично це закриває три речі одночасно: Part A відповідає точно схваленому посиланню без обгорток; сервер — довгоживучий процес із життєвим циклом, незалежним від агента, тобто вимога «started independently» виконується буквально; і сторонні пакети з їхніми ризиками більше не потрібні.</p>
+  </div>
+
+  <p>Дві особливості, які варто знати <em>до</em> того, як витратиш вечір на дебаг:</p>
+  <ul class="bare">
+    <li><strong>Самопідписаний сертифікат</strong> на <code>https://127.0.0.1:27124</code> — більшість MCP-клієнтів відкидають його за замовчуванням, і це виглядає як «сервер лежить». Або довір сертифікат із <code>/obsidian-local-rest-api.crt</code> (<code>NODE_EXTRA_CA_CERTS</code> для Node-клієнта), або ввімкни plain-HTTP на <code>27123</code> — для localhost-демо прийнятно, але зазнач у README, що це знімає шифрування транспорту, тоді як API-ключ усе одно йде в <code>Authorization</code>.</li>
+    <li><strong>Сервер сесійний</strong>: читає заголовок <code>mcp-session-id</code> і мінтить id через <code>StreamableHTTPServerTransport({sessionIdGenerator})</code> на SDK 1.30.0. Протокольні сесії й цей заголовок <em>прибрані</em> в ревізії 2026-07-28. Не приховуй розбіжність — назви епоху: сервер реалізує Streamable HTTP ревізій 2025-03-26…2025-11-25, клієнт відповідно домовляється про старішу версію. Так суперечність стає доказом того, що ти читав специфікацію.</li>
+    <li><strong>Жодного <code>outputSchema</code></strong> і <code>structuredContent</code> — нуль згадок у <code>src/mcpHandler.ts</code>, усі результати це один JSON-рядок у текстовому блоці. Тому вимогу структурованого виходу закриває <em>твій</em> сервер, а про Obsidian напиши прямо, що він її не реалізує, з посиланням на файл. Показати, що перевірив, коштує дешевше, ніж заявити можливість, якої немає.</li>
+  </ul>
+
+  <h3>2.5 MCP: поточна ревізія — 2026-07-28</h3>
+  <p>Завдання оцінює протокольну коректність, тому цитувати треба поточну ревізію, а вона змінила фундамент. Не описуй <code>initialize</code>-хендшейк, сесію на з'єднання чи серверні sampling/elicitation-запити — цього більше немає.</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Було (2025-03-26 … 2025-11-25)</th><th>Стало (2026-07-28)</th></tr></thead>
+      <tbody>
+        <tr><td><code>initialize</code>, сесія на з'єднання</td><td>stateless self-contained запити, узгодження можливостей <em>на запит</em></td></tr>
+        <tr><td><code>Mcp-Session-Id</code>, GET-стрім, <code>Last-Event-ID</code></td><td>прибрані зі Streamable HTTP</td></tr>
+        <tr><td>сервер ініціює JSON-RPC запити</td><td><code>InputRequiredResult</code> + <code>inputRequests</code></td></tr>
+        <tr><td>—</td><td><code>resultType</code>: <code>complete</code> / <code>input_required</code></td></tr>
+        <tr><td>—</td><td><code>server/discover</code> замість <code>initialize</code></td></tr>
+        <tr><td>метадані врозсип</td><td><code>_meta.io.modelcontextprotocol/*</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="cap">Транспорти: stdio і Streamable HTTP; HTTP+SSE deprecated. Під stdio <strong>клієнт сам породжує сервер дочірнім процесом</strong> — тому «запустити незалежно» там недемонстровно, і саме тому обидва сервери тут на HTTP.</p>
+
+  <h3>2.6 Нутрієнти: одиниця UL ≠ одиниця, в якій накопичується прийом</h3>
+  <div class="note risk">
+    <div class="lbl">Найімовірніша річ, на якій тебе зловлять</div>
+    <p>Для трьох нутрієнтів UL виражений <em>не в тих одиницях</em>, у яких трекер природно сумує. Наївна реалізація дає <strong>впевнені фальшиві порушення на звичайному раціоні</strong>.</p>
+  </div>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Нутрієнт</th><th>UL виражений у</th><th>Трекер сумує в</th><th>Помилка</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Фолат</td><td>1000 мкг <strong>фолієвої кислоти</strong></td><td>мкг DFE</td><td>завищення до +70% (множник 1.7)</td></tr>
+        <tr><td class="k">Вітамін A</td><td>3000 мкг <strong>преформованого ретинолу</strong></td><td>мкг RAE</td><td>рахує каротиноїди, які UL прямо виключає</td></tr>
+        <tr><td class="k">Ніацин</td><td>35 мг <strong>ніацину</strong></td><td>мг NE</td><td>рахує ніацин з триптофану й харчовий</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Рішення: <strong>по два-три незалежні акумулятори</strong> на такий нутрієнт, і порівняння тільки правильного. Фолат → <code>food_folate_ug</code>, <code>folic_acid_ug</code>, похідний <code>dfe_ug</code>; з UL порівнюється лише <code>folic_acid_ug</code>. Вітамін A → <code>preformed_retinol_ug</code>, <code>provitamin_carotenoid_ug</code>, похідний <code>rae_ug</code>. Ніацин → <code>niacin_mg</code> і <code>ne_mg</code>.</p>
+
+  <h3>2.7 Нутрієнти: область дії UL</h3>
+  <p>Моє <code>ul_applies_to</code> було правильним за ідеєю, але замало градацій. Магній — не «з добавок», а <em>pharmacological agent only</em>, дослівно.</p>
+  <div class="tw">
+    <table>
+      <caption>Enum <code>ul_scope</code> — обов'язкове поле кожного рядка референсної таблиці</caption>
+      <thead><tr><th>Область</th><th>Нутрієнти</th><th>Число</th></tr></thead>
+      <tbody>
+        <tr><td class="k"><code>PHARMACOLOGICAL_ONLY</code></td><td>магній</td><td class="num-col">350 мг, вік 9+ <em>обидві статі</em></td></tr>
+        <tr><td class="k"><code>SUPPLEMENT_AND_FORTIFIED</code></td><td>фолієва кислота, ніацин, вітамін E (синтетичні форми)</td><td class="num-col">1000 мкг · 35 мг</td></tr>
+        <tr><td class="k"><code>TOTAL</code></td><td>цинк, вітамін D, вітамін A, кальцій, залізо, мідь, селен — дефолт таблиці</td><td class="num-col">40 мг · 100 мкг · 3000 мкг</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>З цього випливає <code>scope_blocked</code> — найрозумніша деталь усього сервера: для <code>TOTAL</code>-нутрієнта tool <strong>відмовляється оцінювати правило</strong>, якщо не передано внесок їжі, замість тихого порівняння лише добавкових тоталів. Порівняння повнораціонного магнію з лімітом 350 мг флагувало б абсолютно здоровий раціон — магній з їжі сам собою підходить до 350.</p>
+
+  <h3>2.8 Нутрієнти: провенанс і де брати таблиці</h3>
+  <ul class="bare">
+    <li><strong>Канонічного машиночитного датасету DRI/UL не існує.</strong> NIH ODS — вторинний републікатор, і його сайт за Cloudflare-верифікацією віддає 403 на автоматичні запити. Не будуй на ньому пайплайн.</li>
+    <li>Канон — Food and Nutrition Board (NASEM/IOM), <strong>п'ять різних звітів 1997–2011</strong>. Найсвіжіші консолідовані UL-таблиці — Appendix J звіту «Dietary Reference Intakes for Sodium and Potassium» (2019), вільно на NCBI Bookshelf, віддають парсабельний HTML на звичайний GET.</li>
+    <li>Тому: <strong>скрейпи, а не набирай руками.</strong> Три поля провенансу на рядок — звіт, рік, <em>дослівна</em> зноска. «Звідки це число?» має п'ять різних відповідей, і кожна мусить бути в таблиці.</li>
+    <li><strong>FDA Daily Values ≠ DRI.</strong> Окремий регуляторний набір (21 CFR 101.9), і числа не збігаються: DV вітаміну D = 20 мкг проти RDA 15 мкг. Тримай DV у фізично окремій таблиці й ніколи не підставляй замість RDA.</li>
+  </ul>
+
+  <h3>2.9 Нутрієнти: рівні доказовості взаємодій</h3>
+  <div class="note risk">
+    <div class="lbl">Мій набір правил перебирав із заявами</div>
+    <p>Три з п'яти взаємодій, які я пропонував, тримаються на дослідженнях <em>абсорбції за один прийом</em>, і ефект не доходить до показників крові. Питання «а це змінить мій ферритин?» на кальцій-залізо й вітамін C-залізо має чесну відповідь «ні».</p>
+  </div>
+  <div class="tw">
+    <table>
+      <caption>Поле <code>evidence_tier</code> + <code>endpoint</code> на кожному правилі</caption>
+      <thead><tr><th>Tier</th><th>Правило</th><th>Endpoint</th><th>Дія</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill bad">Tier 1</span></td><td>цинк ↔ мідь</td><td>клінічний результат</td><td>діяти. Спрацьовує вже на 50 мг/добу — саме на цьому дослідженні побудований UL цинку 40 мг</td></tr>
+        <tr><td><span class="pill warn">Tier 2</span></td><td>поліфеноли кави/чаю ↔ залізо; кальцій ↔ <em>терапевтичне</em> залізо</td><td>абсорбція, великий ефект</td><td>порада щодо таймінгу, лише для тих, хто на залізі</td></tr>
+        <tr><td><span class="pill neutral">Tier 3</span></td><td>вітамін C ↔ залізо; жир для A/D/E/K</td><td>абсорбція за один прийом</td><td>інформаційна підказка, <strong>без заяв про статус</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="cap">Показово: первинна стаття про вітамін D має в назві прямо — умови прийому впливають на абсорбцію добавки, <em>але не</em> на відповідь 25(OH)D. Тому <code>FAT_SOLUBLE_NO_FAT</code> лишається, але як Tier 3 із severity <code>info</code>, а не як порушення.</p>
+
+  <h3>2.10 UL — це попередження, а не блок</h3>
+  <p>Таблиця має власне застереження: UL не застосовується до людей, які приймають нутрієнт під медичним наглядом, і до тих, чиї стани змінюють чутливість. Тому: <strong>warn, ніколи не block</strong>; дослівний текст застереження додається до кожного повідомлення про перевищення; <code>clinician_override</code> на нутрієнт присутній у схемі. І ніде в системі не вживається слово «безпечно» — UL це популяційна референсна величина, сліпа до медикаментів, вагітності й супутніх станів.</p>
+</section>
+
+<section id="s3">
+  <div class="shead"><div class="snum">§ 03</div><h2>Архітектура і межі</h2></div>
+
+  <pre class="tree">
+       ти (телефон, диктовка)
+              │
+              ▼
+      ┌───────────────────┐
+      │  demo-vault/      │   daily notes · profile.md · pantry.md · supplements.md
+      │  (синтетична      │◄──── агент дописує ТІЛЬКИ блок між маркерами
+      │   персона)        │
+      └─────────┬─────────┘
+                │  Obsidian «Local REST API with MCP» v5.1.0
+                │  Streamable HTTP · https://127.0.0.1:27124/mcp/
+                ▼
+      ┌───────────────────────────────────────────┐
+      │  агент (CLI)                              │
+      │  MCP-клієнт × 2 · цикл LLM · ліміт 2 іт.  │
+      └─────────┬─────────────────────────────────┘
+                │  Streamable HTTP · http://127.0.0.1:8931/mcp
+                │  (окремий термінал, живе сам)
+                ▼
+      ┌───────────────────────────────────────────┐
+      │  nutrilog-mcp  ·  4 туліси                │
+      └─────────┬─────────────────────────────────┘
+                ▼
+      office_catalog · usda_local · nih_dri_ul · whoop_csv
+      portion_table · off_live (мережа) · ledger.sqlite
+  </pre>
+
+  <h3>Межа, яку не можна розмити</h3>
+  <div class="note">
+    <div class="lbl">Власний сервер ніколи не читає vault</div>
+    <p><code>profile.md</code>, <code>pantry.md</code> і <code>supplements.md</code> належать Obsidian. Агент читає їх через Obsidian MCP і передає у туліси <strong>як типізовані аргументи</strong>. Якби власний сервер читав файли сам, межі двох конекцій злилися б, внесок Obsidian у флоу ослаб, а сервер отримав би незадеклароване файлове джерело поза своїм списком.</p>
+    <p>Це також найчистіша відповідь на «звідки походить це значення»: вага прийшла з <code>profile.md</code> через Obsidian MCP, як аргумент <code>profile.weight_kg</code>.</p>
+  </div>
+
+  <h3>Право запису</h3>
+  <p>Суперечність із §1 розв'язується на користь недоторканності людського тексту:</p>
+  <ul class="bare">
+    <li>Агент <strong>ніколи</strong> не редагує харчовий лог. Виправлення живуть у робочому стані й <em>повідомляються</em> всередині блоку вердикту: «інтерпретовано „1 авокадо" як 1 шт, не 1 г».</li>
+    <li>Цикл виправлення = повторний виклик <code>resolve_food_entries</code> з параметрами, які агент задає сам (<code>fraction</code>, <code>exclude_component_roles</code>, override одиниці), а не з переписаною нотаткою.</li>
+    <li>Шлях запису приймає <strong>лише</strong> регіон між маркерами й відмовляється, якщо маркери відсутні або незбалансовані.</li>
+    <li>Оскільку API плагіна робить запис нотатки цілком (<code>PUT</code>), а не патч блоку — це чесно записується в рядок Side effects як <em>повна заміна нотатки</em>, і охороняється: відмова, якщо прочитана нотатка порожня або підозріло коротка. Могти сказати «це повна заміна, ось запобіжник, який не дає мені обрізати людський текст» — сильніше, ніж applying вигляд, що це патч.</li>
+    <li>Обидва цикли (re-resolve і relax-retry) мають <strong>жорсткий ліміт 2 ітерації</strong>. І окреме правило: <strong>UL ніколи не є тим констрейнтом, який послаблюють.</strong></li>
+  </ul>
+</section>
+
+<section id="s4">
+  <div class="shead"><div class="snum">§ 04</div><h2>Дані, джерела, ліцензії</h2></div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Джерело</th><th>Доступ</th><th>Ліцензія</th><th>Роль</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="k">USDA FoodData Central<br><span class="cap">SR Legacy CSV</span></td>
+          <td>bulk-завантаження <strong>без ключа</strong>; zip ≈ 5.8 МБ — єдиний реально комітабельний первинний файл</td>
+          <td><span class="pill ok">public domain</span></td>
+          <td>generic-їжа, мікронутрієнти, компоненти страв каталогу</td>
+        </tr>
+        <tr>
+          <td class="k">Open Food Facts</td>
+          <td>REST <strong>без авторизації</strong> на читання; 15 req/min на продукт, 10 req/min на пошук</td>
+          <td><span class="pill warn">ODbL + DbCL</span></td>
+          <td>пакетовані продукти зі штрихкодом; живий шлях + фікстури</td>
+        </tr>
+        <tr>
+          <td class="k">NASEM Appendix J</td>
+          <td>NCBI Bookshelf, парсабельний HTML на GET</td>
+          <td><span class="pill ok">урядова публікація</span></td>
+          <td>UL, RDA, зноски, провенанс</td>
+        </tr>
+        <tr>
+          <td class="k">Whoop CSV</td>
+          <td>self-service експорт, <strong>без OAuth</strong>; 1 на 24 год</td>
+          <td><span class="pill bad">персональні дані</span></td>
+          <td>у репо — <strong>тільки синтетичний генератор</strong> з ідентичною схемою</td>
+        </tr>
+        <tr>
+          <td class="k">office_catalog</td>
+          <td>власна похідна таблиця складу страв</td>
+          <td><span class="pill neutral">своя</span></td>
+          <td>основний шлях розв'язання; склад у грамах, не тотали</td>
+        </tr>
+        <tr>
+          <td class="k">portion_table</td>
+          <td>власна: скибка / чашка / ложка / шт → грами</td>
+          <td><span class="pill neutral">своя</span></td>
+          <td>нормалізація одиниць вільного тексту</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warnbox">
+    <div class="lbl">Асиметрія ліцензій — не змішувати</div>
+    <p>USDA — public domain, віддається як угодно. Open Food Facts — <strong>ODbL, тобто share-alike</strong>: похідна база успадковує зобов'язання. Тому OFF-дані живуть в <em>окремому каталозі з власним LICENSE</em> і ніколи не зливаються в одну таблицю з USDA — інакше об'єднаний продукт тягне ODbL на половину, яка його не мала.</p>
+  </div>
+
+  <h3>Чому мікронутрієнти з їжі — часткові</h3>
+  <p>Не називай процент — назви регуляторну причину, вона перевірна. OFF це транскрипція етикеток, тому покриття дзеркалить те, що регулятор змушує писати на пачці. Обов'язкова декларація ЄС (Reg. 1169/2011, ст. 30) — рівно сім полів: енергія, жири, насичені, вуглеводи, цукри, білок, сіль. Фібра, вітаміни й мінерали — <em>добровільні</em>. У США FDA натомість вимагає вітамін D, кальцій, залізо й калій, тому американські записи часто мають рівно ці чотири. Решта мікро — переважно на фортифікованих продуктах.</p>
+  <p class="cap">Якщо потрібне число — порахуй його сам із дампу для власної відфільтрованої підмножини й вкажи кількість рядків. Цифри, що ходять по блогах, не мають первинного джерела.</p>
+
+  <h3>Три пастки в самих даних</h3>
+  <ul class="bare">
+    <li><strong>Foundation Foods не витягне мікронутрієнти</strong> — 394 продукти, і USDA прямо каже, що не всі нутрієнти є для кожного. Матриця буде в дірках на списку, замалому для реального раціону. Бери <strong>SR Legacy</strong> з чесною приміткою «дані заморожені у квітні 2018», або FNDDS 2021–2023, якщо потрібна щільна матриця (з поясненням, що частина значень розрахована або прийнята за нуль).</li>
+    <li><strong>Відрізняй «не аналізовано» від «нуль»</strong> — не зводь <code>null</code> у 0. Це найтихіша можлива помилка в нутрієнтній таблиці.</li>
+    <li><strong>Пошуковий індекс OFF не має мікронутрієнтів взагалі</strong> — там лише вуглеводи, енергія, жири, фібра, білок, сіль, насичені, натрій, цукри. Запит «знайди продукти, що звітують залізо» повертає нуль і <em>виглядає як емпіричний висновок</em> про нульове покриття. Перевірено: 0 влучань по залізу на зрізі 1328 продуктів, тоді як поштучний запит тих самих продуктів залізо знаходить. Присутність мікро вважай <strong>тільки з дампу</strong>.</li>
+  </ul>
+  <p class="cap">Плюс дві дрібниці, що коштують години: CSV Open Food Facts — <strong>TAB-separated</strong>, попри розширення; а розміри на сторінці <code>/data</code> застарілі — фактичний gz-CSV 1.28 ГБ, JSONL 12.7 ГБ, Parquet 7.8 ГБ. Комітити не вийде: GitHub ріже блоби понад 100 МБ. У репо — похідна підмножина плюс скрипт відтворення.</p>
+</section>
+
+<section id="s5">
+  <div class="shead"><div class="snum">§ 05</div><h2>Контракти інструментів</h2></div>
+  <div class="prose">
+    <p>Чотири туліси, вісім рядків кожен — структура з Part C. Три з чотирьох не-retrieval при вимозі два, тобто запас є. Машиночитні рядки (<code>Input schema</code>, <code>Output schema</code>, <code>Model-facing description</code>) <strong>генеруються з живого <code>list_tools</code></strong>, прозові — заповнюються руками. Так документація не може розійтися з кодом, а розходження — це графа Insufficient, 0–9 балів.</p>
+  </div>
+
+  <div class="note">
+    <div class="lbl">Розподіл перевірок між тулісами — сформулювати одним реченням</div>
+    <p>Перевірка живе там, де є контекст, який робить її обчислюваною: перевірки рівня <em>записів</em> — у <code>resolve_food_entries</code>, перевірки рівня <em>енергетичної моделі</em> — у <code>evaluate_daily_energy_model</code>. Це закриває питання «чому валідація розмазана по двох тулісах» назавжди.</p>
+  </div>
+
+  <h3>5.1 <code>resolve_food_entries</code></h3>
+  <div class="contract">
+    <div class="chead"><span class="tname">resolve_food_entries</span><span class="tkind">retrieval-слот · primary data source</span><span class="pill neutral">side effects: 2</span></div>
+    <dl>
+      <div class="crow"><dt>Purpose</dt><dd>Перетворює рядки вільного тексту з харчового журналу на нормалізовані записи з обчисленими макро. Модель кличе його <strong>першим</strong> у будь-якому денному прогоні, і повторно — коли отримала <code>warnings</code> чи <code>unresolved</code> і має чим уточнити запит. Не кличе для добавок: вони йдуть у <code>check_supplement_stack</code>.</dd></div>
+      <div class="crow"><dt>Model-facing description</dt><dd><em>Resolves free-text food log lines into normalized entries with computed macronutrients. Tries an office-catering catalog of composed dishes first, then a local USDA subset, then the Open Food Facts API for barcoded packaged products; unmatched lines come back with ranked candidates rather than a guess. Macros are always computed from component grams, never read from a stored total. Use when a food log needs to become structured data, or to re-resolve after correcting a portion, unit or exclusion. Do not use for supplements, and do not use to look up a single food's nutrition as a reference question.</em></dd></div>
+      <div class="crow"><dt>Input schema</dt><dd>
+        <div class="codewrap"><pre><code>entries              array, 1..40, required
+  .raw_text          string 1..200, required
+  .logged_at         string "HH:MM", optional
+  .fraction          number (0,1], default 1.0
+  .exclude_component_roles  array of enum
+                     [protein|carb|fat|veg|sauce|dairy], optional
+sources              array of enum
+                     [office_catalog|usda_local|off_live]
+                     default all three; ORDER = precedence
+confirmations        array, optional
+  .raw_text          string, required
+  .resolved_id       string, required
+min_confidence       number [0,1], default 0.55
+persist              boolean, default false
+ledger_date          string "YYYY-MM-DD",
+                     required iff persist=true</code></pre></div>
+        <p class="cap">Порядок <code>sources</code> — не косметика: точність над повнотою, кураторський каталог має канонічну вагу порції й перевірений склад, тому виграє завжди.</p>
+      </dd></div>
+      <div class="crow"><dt>Output schema</dt><dd>
+        <div class="codewrap"><pre><code>entries[]     index, raw_text, resolved_id, name,
+              source enum, provenance enum
+                [estimated_from_components|usda_measured
+                 |off_label],
+              grams, fraction_applied,
+              macros{kcal,protein_g,fat_g,carb_g,fiber_g},
+              micros{...}|null, micro_coverage [0,1],
+              confidence [0,1], components_used[]
+unresolved[]  index, raw_text, reason enum
+                [NO_MATCH|BELOW_MIN_CONFIDENCE
+                 |AMBIGUOUS_MULTI_MATCH],
+              candidates[]{id,name,score,source}
+warnings[]    code enum, entry_index, severity, detail
+coverage      number [0,1]
+degraded      boolean
+errors[]      source, code, message, retryable
+persisted     boolean
+catalog_version, reference_dates{}</code></pre></div>
+        <p><strong><code>warnings.code</code></strong> — <code>DUPLICATE_ENTRY</code> (той самий продукт у межах N хвилин) · <code>UNIT_MISMATCH_SUSPECTED</code> («1 авокадо» як 1 г) · <code>IMPLAUSIBLE_PORTION</code> (300 г оливкової олії) · <code>CLAIMED_VS_COMPUTED_DELTA</code> (макро кейтерера розходяться з обчисленими зі складу понад поріг) · <code>LOW_CONFIDENCE_MATCH</code>.</p>
+      </dd></div>
+      <div class="crow"><dt>Error conditions</dt><dd>
+        <code>SOURCE_UNAVAILABLE</code> — OFF недосяжний або таймаут; <code>retryable: true</code>, ставить <code>degraded: true</code>, решта записів розв'язується нормально. <br>
+        <code>CATALOG_VERSION_MISMATCH</code> — запитана версія каталогу не збігається зі встановленою.<br>
+        <code>PERSIST_WITHOUT_DATE</code> — <code>persist=true</code> без <code>ledger_date</code>.<br>
+        <code>LEDGER_WRITE_FAILED</code> — БД недоступна на запис.<br>
+        <code>PORTION_UNKNOWN</code> — одиниця тексту відсутня в <code>portion_table</code> і не виводиться.<br>
+        Порушення схеми (<code>fraction &gt; 1</code>, 41-й запис) відсікаються валідатором до логіки.
+      </dd></div>
+      <div class="crow"><dt>Side effects</dt><dd>
+        <strong>1.</strong> При непорожньому <code>confirmations</code> — вставка рядків аліасів у <code>ledger.sqlite</code>, таблиця <code>aliases</code>. Незворотно в межах прогону, скидається <code>make reset-state</code>.<br>
+        <strong>2.</strong> При <code>persist=true</code> — вставка/оновлення рядків денного ledger.<br>
+        <strong>3.</strong> Мережа: <code>GET</code> на Open Food Facts <em>лише</em> якщо <code>off_live</code> у <code>sources</code> <em>і</em> промах дискового кешу. У офлайн-режимі мережі немає взагалі.
+      </dd></div>
+      <div class="crow"><dt>Example</dt><dd>
+        <div class="codewrap"><pre><code>→ { "entries": [
+      {"raw_text":"рибні котлетки зі спагеті, зʼїв половину",
+       "logged_at":"13:10", "fraction":0.5},
+      {"raw_text":"авокадо 1"}],
+    "sources":["office_catalog","usda_local"] }
+
+← { "entries":[
+      {"index":0,"resolved_id":"office:0142",
+       "name":"Парові рибні котлетки зі спагеті",
+       "source":"office_catalog",
+       "provenance":"estimated_from_components",
+       "grams":165,"fraction_applied":0.5,
+       "macros":{"kcal":255,"protein_g":14,"fat_g":6,
+                 "carb_g":24,"fiber_g":2},
+       "confidence":0.93,
+       "components_used":[
+         {"usda_fdc_id":175176,"grams":60},
+         {"usda_fdc_id":168928,"grams":90},
+         {"usda_fdc_id":173410,"grams":4}]}],
+    "unresolved":[
+      {"index":1,"raw_text":"авокадо 1",
+       "reason":"AMBIGUOUS_MULTI_MATCH",
+       "candidates":[
+         {"id":"usda:171705","name":"Avocado, raw",
+          "score":0.88,"source":"usda_local"}]}],
+    "warnings":[
+      {"code":"CLAIMED_VS_COMPUTED_DELTA","entry_index":0,
+       "severity":"medium",
+       "detail":"каталог заявляє 420 ккал на порцію, зі складу 510 (+21%)"}],
+    "coverage":0.5, "degraded":false, "errors":[],
+    "persisted":false, "catalog_version":"2026-08-01" }</code></pre></div>
+      </dd></div>
+    </dl>
+  </div>
+
+  <div class="note risk">
+    <div class="lbl">Три загартування проти «hard-coded demo answers»</div>
+    <p>Це найсильніша атака, доступна проти всієї роботи: «ти зробив файл, чиї рядки ідеально розв'язують твоє демо — чим це не зашиті відповіді?»</p>
+    <p><strong>1.</strong> Повертані макро — <em>завжди</em> обчислені з <code>components[]</code>. <code>macros_claimed</code> структурно не може стати відповіддю: воно є входом рівно однієї перевірки, <code>CLAIMED_VS_COMPUTED_DELTA</code>. Закріпи тестом: кожен повернутий запис має <code>provenance: estimated_from_components</code>, а макро відтворюються з одного лише складу.</p>
+    <p><strong>2.</strong> Каталог помітно більший за три демо-дні, з описаним методом виведення (фото меню, сайт кейтерера, зважування) і <code>catalog_version</code>. Хоча б один демо-день містить страву, якої в каталозі немає — щоб було видно, як працює падіння на USDA.</p>
+    <p><strong>3.</strong> Сховище аліасів комітиться <strong>порожнім</strong>. Пре-заповнене фразами демо-днів — це, по суті, чистіший приклад забороненого патерну, ніж сам каталог: студентське відображення демо-входу на демо-відповідь із «навчанням» як алібі. Натомість навчання показується живцем: прогін → позиція unresolved із кандидатами → підтвердження → повторний прогін → confidence 1.0. Шістдесят секунд, які перетворюють найбільшу вразливість на найпереконливіший момент демо.</p>
+  </div>
+
+  <h3>5.2 <code>evaluate_daily_energy_model</code></h3>
+  <div class="note">
+    <div class="lbl">Чому не <code>compute_energy_balance</code></div>
+    <p>Стара назва рекламувала арифметику, і це запрошувало найгіршу атаку: «Mifflin — це чотири множення, будь-яка модель знає його напам'ять; tool, чиє ядро — арифметика, яку викликач зробить сам, це хелпер, а не інструмент на MCP-межі». Нова назва рекламує <em>модель</em>. І сама модель зміцнена: вона не оцінює підручникову формулу, а <strong>калібрується</strong> — порівнює спостережений тренд ваги з передбаченим із балансу калорій за ковзне вікно. Разом із тим кожна політична константа піднята в схему як опційний параметр з описаним дефолтом. Одна зміна знімає три заперечення: вихід стає неможливим для моделі без датасету, Whoop стає несучим, а прохання «зміни один валідний вхід» перетворюється з перенабору магічного числа на демонстрацію того, як модель реагує.</p>
+  </div>
+  <div class="contract">
+    <div class="chead"><span class="tname">evaluate_daily_energy_model</span><span class="tkind">не-retrieval · датасет + політика</span><span class="pill neutral">side effects: none</span></div>
+    <dl>
+      <div class="crow"><dt>Purpose</dt><dd>Зводить спожите за день із витратами з Whoop-експорту, застосовує оголошену користувачем політику дефіциту й повертає залишок бюджету плюс прапорці якості. Модель кличе його <strong>після</strong> <code>resolve_food_entries</code> і <strong>до</strong> планування. Це єдиний tool, який знає, що таке «ціль» — решта не має права вигадувати цільові числа.</dd></div>
+      <div class="crow"><dt>Model-facing description</dt><dd><em>Reconciles resolved intake against energy expenditure from a Whoop CSV export and the user's declared deficit policy, returning remaining kcal and macro headroom for the day. Expenditure uses one of three explicit accounting models and never adds a basal estimate on top of a Whoop total, which already includes basal. All policy constants — deficit targets, recovery threshold, protein floor — are optional inputs with documented defaults, not hidden constants. Use once per day after food entries are resolved. Do not use to look up a BMR formula, and do not call it before resolution: partial intake produces a misleading remainder.</em></dd></div>
+      <div class="crow"><dt>Input schema</dt><dd>
+        <div class="codewrap"><pre><code>date            string "YYYY-MM-DD", required
+profile         object, required
+  .sex          enum [male|female], required
+  .age_years    integer 14..100, required
+  .height_cm    number 120..230, required
+  .weight_kg    number 35..250, required
+  .goal         enum [lose|maintain|gain], required
+intake          object, required
+  .kcal, .protein_g, .fat_g, .carb_g, .fiber_g
+                number >= 0
+policy          object, optional — ALL fields defaulted
+  .expenditure_model        enum
+      [reconciled|whoop_tdee|mifflin_only]  = reconciled
+  .target_deficit_kcal      integer 0..1200  = 500
+  .low_recovery_deficit_kcal integer 0..1200 = 250
+  .recovery_threshold_pct   integer 0..100   = 45
+  .protein_floor_g_per_kg   number 0.8..3.0  = 1.8
+  .underlog_ratio           number 0.3..1.5  = 0.9
+  .trend_window_days        integer 7..30     = 14</code></pre></div>
+        <p class="cap"><code>policy</code> читається з <code>profile.md</code> як <strong>оголошена користувачем політика</strong>, а не як фізіологічне твердження сервера. Це знімає неозвучену медичну заяву, робить гілку низького recovery видимою в даних — і дає готову відповідь на «зроби невелику зміну конфігурації»: один рядок у <code>profile.md</code>, і кожне число далі змінюється.</p>
+      </dd></div>
+      <div class="crow"><dt>Output schema</dt><dd>
+        <div class="codewrap"><pre><code>date, cycle_key, cycle_source enum
+                  [whoop_cycle|mifflin_fallback]
+expenditure     model, bmr_kcal, whoop_total_kcal,
+                activity_residual_kcal, tdee_kcal,
+                unit_detected enum [kcal|kj]
+reconciliation  observed_trend_kg_per_week,
+                predicted_trend_kg_per_week,
+                residual_kcal_per_day, days_used,
+                confidence enum [low|medium|high]
+                | null
+target          deficit_kcal_applied,
+                reason enum [default|low_recovery
+                             |user_override],
+                recovery_pct
+remaining       kcal, protein_g, fiber_g
+flags[]         code enum, detail
+policy_effective  echo всіх полів після дефолтів</code></pre></div>
+        <p><strong><code>flags.code</code></strong> — <code>PROTEIN_FLOOR_BREACH</code> · <code>UNDERLOG_SUSPECTED</code> (спожите нижче BMR × <code>underlog_ratio</code>) · <code>TWO_CYCLES_FOR_DATE</code> · <code>TREND_WINDOW_TOO_SHORT</code> · <code>ACTIVITY_RESIDUAL_NEGATIVE</code> (Whoop-BMR не збігається з твоїм — кламп на 0).</p>
+      </dd></div>
+      <div class="crow"><dt>Error conditions</dt><dd>
+        <code>PROFILE_INCOMPLETE</code> — бракує поля профілю; без нього TDEE не рахується, і tool <strong>відмовляється</strong>, а не підставляє середнє. Це і є демо-фейл «немає <code>profile.md</code>».<br>
+        <code>WHOOP_DAY_MISSING</code> — для ключа дня немає циклу; <code>retryable: false</code>. Агент може перепитати з <code>expenditure_model: mifflin_only</code>.<br>
+        <code>WHOOP_UNIT_UNRECOGNISED</code> — заголовок <code>Energy burned</code> не збігся з жодним відомим варіантом. Падає гучно, бо тихий дефолт у ккал завищив би все в 4.184×.<br>
+        <code>WHOOP_CYCLE_AMBIGUOUS</code> — два повні цикли на одну дату й <code>strict_cycles=true</code>.<br>
+        <strong>Не помилка:</strong> історії менше за <code>trend_window_days</code> → <code>reconciliation: null</code> + флаг. Успіх із порожнім блоком, не збій.
+      </dd></div>
+      <div class="crow"><dt>Side effects</dt><dd><strong>Немає.</strong> Читає лише <code>data/whoop/*.csv</code>, нічого не пише, мережі не торкається. Функціонально чистий при фіксованому датасеті — тому його легко тестувати й легко довести детермінованість на захисті.</dd></div>
+      <div class="crow"><dt>Example</dt><dd>
+        <div class="codewrap"><pre><code>→ { "date":"2026-08-23",
+    "profile":{"sex":"male","age_years":33,
+               "height_cm":181,"weight_kg":78,"goal":"lose"},
+    "intake":{"kcal":1410,"protein_g":92,"fat_g":58,
+              "carb_g":121,"fiber_g":19},
+    "policy":{"recovery_threshold_pct":45} }
+
+← { "cycle_key":"2026-08-23","cycle_source":"whoop_cycle",
+    "expenditure":{"model":"reconciled","bmr_kcal":1702,
+      "whoop_total_kcal":2180,"activity_residual_kcal":478,
+      "tdee_kcal":2180,"unit_detected":"kcal"},
+    "reconciliation":{"observed_trend_kg_per_week":-0.41,
+      "predicted_trend_kg_per_week":-0.55,
+      "residual_kcal_per_day":+161,"days_used":14,
+      "confidence":"medium"},
+    "target":{"deficit_kcal_applied":250,
+      "reason":"low_recovery","recovery_pct":38},
+    "remaining":{"kcal":520,"protein_g":48,"fiber_g":11},
+    "flags":[{"code":"PROTEIN_FLOOR_BREACH",
+      "detail":"92 г = 1.18 г/кг, поріг 1.8 г/кг"}],
+    "policy_effective":{...} }</code></pre></div>
+        <p class="cap"><code>residual_kcal_per_day: +161</code> — це і є калібрування: спостережений тренд ваги повільніший за передбачений із балансу, отже або витрати завищені, або логування занижене на ~160 ккал/добу. Формула такого не скаже.</p>
+      </dd></div>
+    </dl>
+  </div>
+
+  <h3>5.3 <code>check_supplement_stack</code></h3>
+  <div class="contract">
+    <div class="chead"><span class="tname">check_supplement_stack</span><span class="tkind">не-retrieval · доменні правила</span><span class="pill neutral">side effects: none</span></div>
+    <dl>
+      <div class="crow"><dt>Purpose</dt><dd>Розкладає прийняті <em>продукти</em> на нутрієнти за складом з етикетки, нормалізує одиниці до тих, у яких виражений ліміт, і оцінює правила безпеки над набором і часовим вікном. Модель кличе його після розв'язання їжі — бо ліміти з областю <code>TOTAL</code> потребують внеску їжі — і перед плануванням, бо його порушення стають констрейнтами плану.</dd></div>
+      <div class="crow"><dt>Model-facing description</dt><dd><em>Evaluates a day or window of supplement products against NASEM upper intake levels and interaction rules. Decomposes products into nutrients via label composition, converts IU, mcg, DFE, RAE and NE into the basis each limit is actually expressed in, and refuses to evaluate a total-intake limit when the food contribution is missing rather than comparing mismatched totals. Returns violations with severity, evidence tier, measured endpoint and a citable reference id. Use after food resolution and before planning intake. Do not use for macronutrients, and do not treat its output as clinical guidance: upper intake levels are population reference values.</em></dd></div>
+      <div class="crow"><dt>Input schema</dt><dd>
+        <div class="codewrap"><pre><code>intake            array, 1..30, required
+  .product_id     string — з supplements catalog
+                  XOR
+  .ad_hoc         object{nutrient, amount, unit, form}
+  .dose           number > 0, required
+  .unit           enum [mg|mcg|iu|g|capsule|tablet|ml]
+  .time_hhmm      string "^([01]\d|2[0-3]):[0-5]\d$"
+  .with_fat       boolean, default false
+profile           object, required
+  .age_years      integer 1..100
+  .sex            enum [male|female]
+  .life_stage     enum [none|pregnant|lactating] = none
+food_micronutrients  object, optional
+  .&lt;nutrient&gt;     {amount, unit, basis enum}
+window_days       integer 1..30, default 1
+evidence_tier_min integer 1..3, default 1
+clinician_override array of nutrient enum, optional</code></pre></div>
+        <p class="cap"><code>window_days</code> — не розширення скоупу, а <em>вимога коректності</em>: жиророзчинні накопичуються, і один день для A/D/E/K не означає нічого. Той самий параметр безкоштовно дає статистику регулярності прийому.</p>
+      </dd></div>
+      <div class="crow"><dt>Output schema</dt><dd>
+        <div class="codewrap"><pre><code>accumulators[]  nutrient, basis enum
+                  [folic_acid|food_folate|dfe
+                   |preformed_retinol|carotenoid|rae
+                   |niacin|ne|total|supplemental
+                   |pharmacological],
+                amount, unit
+violations[]    code enum, severity enum
+                  [info|low|medium|high],
+                nutrient, basis, observed, limit, unit,
+                ul_scope enum
+                  [TOTAL|SUPPLEMENT_AND_FORTIFIED
+                   |PHARMACOLOGICAL_ONLY],
+                evidence_tier 1..3,
+                endpoint enum
+                  [single_meal_absorption|serum_status
+                   |clinical_outcome],
+                reference_id, footnote_verbatim,
+                exclusion_clause, window_days
+within_limits[] nutrient, observed, limit, headroom_pct
+no_reference[]  nutrient — ліміту не існує, НЕ порушення
+scope_blocked[] nutrient, reason
+unmatched_products[]
+adherence       window_days,
+                per_product[]{product_id, days_taken,
+                              days_expected, pct} | null
+micro_coverage  number [0,1]
+reference_version  string</code></pre></div>
+        <p><strong><code>violations.code</code></strong> — <code>UL_EXCEEDED</code> · <code>NUTRIENT_OVERLAP</code> · <code>ABSORPTION_CONFLICT</code> · <code>ABSORPTION_SYNERGY</code> · <code>FAT_SOLUBLE_NO_FAT</code> · <code>TIMING_CONFLICT</code>.</p>
+      </dd></div>
+      <div class="crow"><dt>Error conditions</dt><dd>
+        <code>PROFILE_INCOMPLETE</code> — UL залежить від віку, статі й життєвого етапу; без них правило не оцінюється.<br>
+        <code>UNIT_UNCONVERTIBLE</code> — задано IU для нутрієнта без визначеного коефіцієнта, або форма вітаміну E не вказана (натуральна 0.67 vs синтетична 0.45 мг/IU — це не одна конверсія).<br>
+        <code>REFERENCE_TABLE_UNAVAILABLE</code> / <code>REFERENCE_VERSION_MISMATCH</code>.<br>
+        <code>LEDGER_UNREADABLE</code> — <code>window_days &gt; 1</code> і ledger пошкоджений.<br>
+        <strong>Не помилки:</strong> <code>no_reference</code> (омега-3 не має UL у DRI взагалі) · <code>scope_blocked</code> (ліміт з областю <code>TOTAL</code> без внеску їжі) · <code>unmatched_products</code> · <code>adherence: null</code> при <code>window_days=1</code>. Усе це успіх із явними маркерами порожнечі, і кожен знижує <code>micro_coverage</code>.
+      </dd></div>
+      <div class="crow"><dt>Side effects</dt><dd><strong>Немає.</strong> Читає <code>data/nih_dri_ul.json</code>, <code>data/supplements.json</code> і — при <code>window_days &gt; 1</code> — ledger у режимі read-only. Нічого не пише, мережі не торкається.</dd></div>
+      <div class="crow"><dt>Example</dt><dd>
+        <div class="codewrap"><pre><code>→ { "intake":[
+      {"product_id":"supp:omega3_1000","dose":1,
+       "unit":"capsule","time_hhmm":"08:30","with_fat":false},
+      {"product_id":"supp:d3_2000","dose":1,
+       "unit":"capsule","time_hhmm":"08:30","with_fat":false},
+      {"product_id":"supp:mg_glycinate","dose":400,
+       "unit":"mg","time_hhmm":"21:00","with_fat":true}],
+    "profile":{"age_years":33,"sex":"male"},
+    "window_days":1 }
+
+← { "accumulators":[
+      {"nutrient":"magnesium","basis":"pharmacological",
+       "amount":400,"unit":"mg"},
+      {"nutrient":"vitamin_d","basis":"total",
+       "amount":50,"unit":"mcg"},
+      {"nutrient":"epa_dha","basis":"supplemental",
+       "amount":1000,"unit":"mg"}],
+    "violations":[
+      {"code":"UL_EXCEEDED","severity":"high",
+       "nutrient":"magnesium","basis":"pharmacological",
+       "observed":400,"limit":350,"unit":"mg",
+       "ul_scope":"PHARMACOLOGICAL_ONLY",
+       "evidence_tier":1,"endpoint":"clinical_outcome",
+       "reference_id":"nasem_1997:mg_ul_9plus",
+       "footnote_verbatim":"The ULs for magnesium represent
+         intake from a pharmacological agent only and do not
+         include intake from food and water.",
+       "exclusion_clause":"The UL is not meant to apply to
+         individuals who are treated with the nutrient under
+         medical supervision..."},
+      {"code":"FAT_SOLUBLE_NO_FAT","severity":"info",
+       "nutrient":"vitamin_d","evidence_tier":3,
+       "endpoint":"single_meal_absorption",
+       "detail":"прийнято 08:30 без жиру; впливає на
+         абсорбцію добавки, не на відповідь 25(OH)D"}],
+    "within_limits":[
+      {"nutrient":"vitamin_d","observed":50,"limit":100,
+       "headroom_pct":50}],
+    "no_reference":["epa_dha"],
+    "scope_blocked":[],
+    "adherence":null, "micro_coverage":0.67,
+    "reference_version":"nasem-appJ-2019" }</code></pre></div>
+        <p class="cap">Три рядки — три різні результати: порушення, у межах із запасом, і нутрієнт без референсу. Ідеальний демо-приклад «відрізни помилку від порожнього успіху» на третьому рівні. На питання «звідки 350» відповідь — <code>reference_id</code> плюс дослівна зноска.</p>
+      </dd></div>
+    </dl>
+  </div>
+
+  <h3>5.4 <code>plan_gap_closing_intake</code></h3>
+  <div class="contract">
+    <div class="chead"><span class="tname">plan_gap_closing_intake</span><span class="tkind">не-retrieval · планування під констрейнтами</span><span class="pill neutral">side effects: none</span></div>
+    <dl>
+      <div class="crow"><dt>Purpose</dt><dd>Шукає комбінацію продуктів, яка закриває залишок бюджету за кількома цілями одночасно, дотримуючись типізованих констрейнтів із перевірки добавок — або доводить, що розв'язку немає, і <strong>називає зв'язуючий констрейнт</strong>. Кличеться останнім, лише коли залишок ненульовий.</dd></div>
+      <div class="crow"><dt>Model-facing description</dt><dd><em>Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the minimal relaxation that would admit a solution. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.</em></dd></div>
+      <div class="crow"><dt>Input schema</dt><dd>
+        <div class="codewrap"><pre><code>gap             object, required
+  .kcal_max     integer 0..2000, required
+  .protein_g_min number >= 0, required
+  .fiber_g_min  number >= 0, default 0
+candidates      array, 1..80, required
+  .id, .name, .source enum
+  .kcal_per_100g, .protein_g_per_100g,
+  .fat_g_per_100g, .carb_g_per_100g,
+  .fiber_g_per_100g   number >= 0
+  .min_g, .max_g, .step_g   number > 0
+constraints     array, optional — ТИПІЗОВАНІ, не blob
+  .code         enum [AVOID_IN_SLOT|REQUIRE_FAT_IN_SLOT
+                      |DO_NOT_INCREASE_NUTRIENT
+                      |EXCLUDE_ITEM]
+  .nutrient     enum, optional
+  .slot_hhmm    string, optional
+  .severity     enum [info|low|medium|high]
+exclusions      array of string, optional
+max_items       integer 1..6, default 3
+tolerance       {kcal_over_pct number 0..20 = 5}
+max_options     integer 1..5, default 3</code></pre></div>
+        <p class="cap">Констрейнти приходять <em>типізованими об'єктами</em>, а не прокинутим виходом попереднього туліса. Прокидання чужого блоба — те, за що знімають бали в критерії 3 («schemas are explicit, constrained»).</p>
+      </dd></div>
+      <div class="crow"><dt>Output schema</dt><dd>
+        <div class="codewrap"><pre><code>feasible        boolean
+options[]       items[]{id, name, grams},
+                totals{kcal, protein_g, fat_g,
+                       carb_g, fiber_g},
+                satisfies{kcal, protein, fiber} bool,
+                constraint_notes[],
+                score number
+infeasibility   binding_constraint enum
+                  [PROTEIN_FLOOR_VS_KCAL_CEILING
+                   |CANDIDATE_SET_TOO_THIN
+                   |EXCLUSIONS_TOO_BROAD
+                   |NUTRIENT_CEILING],
+                explanation,
+                slack_needed{kcal, protein_g},
+                relaxation_suggestions[]
+                  {constraint, minimal_change}
+                | null
+search          candidates_considered,
+                combinations_evaluated,
+                method enum [exhaustive|branch_and_bound]</code></pre></div>
+      </dd></div>
+      <div class="crow"><dt>Error conditions</dt><dd>
+        <code>EMPTY_CANDIDATE_SET</code> — після виключень не лишилось жодного продукту.<br>
+        <code>CONTRADICTORY_CONSTRAINTS</code> — констрейнти взаємно неможливі до початку пошуку (наприклад <code>REQUIRE_FAT_IN_SLOT</code> і <code>EXCLUDE_ITEM</code> на всі жирові кандидати).<br>
+        <code>GAP_INVALID</code> — <code>protein_g_min</code> недосяжний фізично за жодної маси.<br>
+        <strong>Ключове:</strong> <code>feasible: false</code> з названим зв'язуючим констрейнтом — це <strong>успішний результат</strong>, а не помилка. Різниця між «я порахував і розв'язку немає» та «я впав» мусить бути видима у виході. Зв'язуючий констрейнт <em>виводиться</em> з фактично порушеної умови, а не дивиться, яка перевірка спрацювала.
+      </dd></div>
+      <div class="crow"><dt>Side effects</dt><dd><strong>Немає.</strong> Чиста функція від входу. Не читає ні даних, ні мережі — кандидати й констрейнти передає агент.</dd></div>
+      <div class="crow"><dt>Example</dt><dd>
+        <div class="codewrap"><pre><code>→ { "gap":{"kcal_max":520,"protein_g_min":48,
+            "fiber_g_min":11},
+    "candidates":[ ...6 позицій з pantry.md... ],
+    "constraints":[
+      {"code":"DO_NOT_INCREASE_NUTRIENT",
+       "nutrient":"magnesium","severity":"high"}],
+    "max_items":3 }
+
+← { "feasible":false,
+    "options":[],
+    "infeasibility":{
+      "binding_constraint":"PROTEIN_FLOOR_VS_KCAL_CEILING",
+      "explanation":"найщільніший доступний білок —
+        скир 10.3 г/100 ккал; 48 г білка потребують
+        мінімум 466 ккал, а разом із порогом фібри
+        11 г мінімальний набір дає 604 ккал > 520",
+      "slack_needed":{"kcal":84,"protein_g":0},
+      "relaxation_suggestions":[
+        {"constraint":"fiber_g_min",
+         "minimal_change":"11 → 6 г"},
+        {"constraint":"gap.kcal_max",
+         "minimal_change":"520 → 604 ккал"}]},
+    "search":{"candidates_considered":6,
+      "combinations_evaluated":847,
+      "method":"exhaustive"} }</code></pre></div>
+        <p class="cap">Ось за що цей tool рахується змістовним: задача багатоцільова (ккал <em>і</em> білок <em>і</em> фібра — жадібний по калоріях порушує білковий поріг), з дискретними кроками мас і зовнішніми констрейнтами. Фільтр рядків такого виходу не дає. Але це доводиться <strong>лише якщо шлях infeasible реально відпрацьовує на демо</strong> — тому один демо-день зроблений навмисно нерозв'язним.</p>
+      </dd></div>
+    </dl>
+  </div>
+
+  <div class="note">
+    <div class="lbl">Формулювання, яких не вживати</div>
+    <p>Ніколи не описуй жоден tool як «пошук у локальній таблиці плюс правила» — це віддає екзаменатору найгострішу атаку: «поміняй таблицю й тип запису, і це один tool двічі, тобто differentiated only by source or record type». Правильні рамки: <code>resolve_food_entries</code> — <em>розв'язання</em> (що з'їдено і скільки), <code>check_supplement_stack</code> — <em>безпека комбінації</em> над набором і вікном. І виводь на перший план розклад продукт→нутрієнт, нормалізацію одиниць і парні правила, а не читання UL-таблиці.</p>
+    <p>Так само на питання «чому не зробив окремий валідатор»: критерій 4 питає, чи туліси відрізняються <em>один від одного</em>, а окремий валідатор не мав би власних входів, крім виходу першого туліса — це був би той самий tool з іншою формою відповіді.</p>
+  </div>
+</section>
+
+<section id="s6">
+  <div class="shead"><div class="snum">§ 06</div><h2>Помилка vs порожній результат</h2></div>
+  <div class="prose">
+    <p>Part B вимагає, щоб викликач міг відрізнити збій від успішного порожнього результату. У цьому домені двозначних випадків незвично багато, тому схема виписується явно, а не декларується висновком. Найважчий випадок — <strong>часткова деградація</strong>: USDA розв'язав три записи, OFF відвалився на четвертому. Без окремого маркера таймаут виглядав би як низька впевненість, а <code>coverage</code> тихо збрехало б.</p>
+  </div>
+  <div class="tw">
+    <table>
+      <caption>Три класи, а не два</caption>
+      <thead><tr><th>Клас</th><th>Форма</th><th>Приклади</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="pill bad">Збій</span></td>
+          <td>MCP tool error — <code>isError</code> + <code>{code, message, retryable}</code>. <strong>Ніколи</strong> як успішний payload із нулями.</td>
+          <td><code>PROFILE_INCOMPLETE</code> · <code>WHOOP_UNIT_UNRECOGNISED</code> · <code>REFERENCE_TABLE_UNAVAILABLE</code> · <code>EMPTY_CANDIDATE_SET</code> · <code>CONTRADICTORY_CONSTRAINTS</code></td>
+        </tr>
+        <tr>
+          <td><span class="pill warn">Часткова<br>деградація</span></td>
+          <td>Успіх + <code>degraded: true</code> + непорожній <code>errors[]</code> із зазначенням джерела</td>
+          <td>OFF таймаут на одному записі, решта розв'язана · <code>SOURCE_UNAVAILABLE</code> з <code>retryable: true</code></td>
+        </tr>
+        <tr>
+          <td><span class="pill ok">Порожній<br>успіх</span></td>
+          <td>Успіх + явні маркери порожнечі та причина. Ніколи не нуль без пояснення.</td>
+          <td><code>unresolved[]</code> з кандидатами · <code>no_reference</code> (омега-3 без UL) · <code>scope_blocked</code> · <code>feasible: false</code> зі зв'язуючим констрейнтом · <code>reconciliation: null</code> при короткій історії · <code>adherence: null</code> при <code>window_days=1</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="cap">На захисті покажи по одному з кожного класу поспіль — це найдешевший спосіб забрати цю вимогу й половину критерію 6 одночасно.</p>
+</section>
+
+<section id="s7">
+  <div class="shead"><div class="snum">§ 07</div><h2>Структура репозиторію</h2></div>
+  <pre class="tree">
+nutrilog-mcp/
+├── README.md                      prereqs · install · config · ДВІ окремі команди старту
+├── DESIGN_RATIONALE.md            4 підпитання Submission item 6 + limitations
+├── DEFENCE.md                     хронометрований чекліст, 9 пунктів демо
+├── docs/
+│   ├── tools.md                   ГЕНЕРУЄТЬСЯ з live list_tools + прозові рядки
+│   ├── obsidian_contract.md       контракт одного read- і write-туліса, з сирим JSON
+│   └── errors.md                  таблиця кодів × клас (збій / деградація / порожній успіх)
+├── server/                        ← окремий процес
+│   ├── __main__.py                uvicorn :8931, Streamable HTTP
+│   ├── tools/
+│   │   ├── resolve_food.py
+│   │   ├── energy_model.py
+│   │   ├── supplements.py
+│   │   └── planner.py
+│   ├── schemas/                   Pydantic — input AND output, → outputSchema
+│   ├── sources/
+│   │   ├── off_client.py          rate limiter · User-Agent · backoff · дисковий кеш
+│   │   ├── transport.py           ← ШОВ replay сидить ТУТ, не в тулісах
+│   │   ├── usda.py  whoop.py  catalog.py  dri.py
+│   └── ledger.py                  SQLite: aliases, day_entries
+├── agent/
+│   ├── __main__.py                run · --list-tools · --live · --assume-no
+│   ├── mcp_config.json            ${OBSIDIAN_API_KEY} — інтерполяція, не літерал
+│   └── prompts/
+├── data/
+│   ├── usda_sr_legacy/            похідна підмножина + build_subset.py + NOTICE
+│   ├── nih_dri_ul.json            зі скрейпера NASEM Appendix J + провенанс × 3 поля
+│   ├── office_catalog.json        склад у грамах; ширший за демо-дні
+│   ├── portion_table.json
+│   ├── supplements.json           склад з етикеток
+│   ├── whoop/
+│   │   ├── generate_synthetic.py  seed → байт-ідентична схема, ~30 днів + 3 демо
+│   │   └── synthetic_cycles.csv
+│   ├── off/
+│   │   ├── LICENSE                ← ODbL + DbCL, ОКРЕМО від USDA
+│   │   └── fixtures/              сирі відповіді: статус, заголовки, тіло, URL, час
+│   └── private/                   .gitignore — реальні дані, якщо користуєшся сам
+├── demo-vault/                    ← синтетична персона, три дні, БЕЗ блоків вердикту
+│   ├── profile.md  pantry.md  supplements.md
+│   └── daily/ 2026-08-22.md  2026-08-23.md  2026-08-24.md
+├── tests/
+│   ├── test_parity.py             live vs replay → ідентичний парсинг
+│   ├── test_no_stored_macros.py   кожен запис provenance=estimated_from_components
+│   ├── test_no_demo_branches.py   жодна дата/назва файлу в жодній умові
+│   └── test_idempotent_write.py   два прогони → байт-ідентична нотатка
+├── .env.example                   тільки плейсхолдери
+├── Makefile                       reset-state · gen-docs · demo · record-fixtures
+└── uv.lock                        піни, зокрема плагін і його комміт
+  </pre>
+
+  <h3>Операційні деталі, які прямо названі в рубриці</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Вимога</th><th>Реалізація</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Фікстури зберігають<br>звичайний шлях парсингу</td><td><strong>Шов на HTTP-клієнті</strong> (інжектований транспорт або VCR-касети), не гілка всередині туліса. Зберігаються сирі відповіді з заголовками й часом захвату. <code>test_parity.py</code> доводить ідентичність розібраного виходу live і replay. Це найважливіша деталь: якщо replay — це гілка, що підвантажує готовий об'єкт, вимога не виконана, навіть якщо назвати це парсером.</td></tr>
+        <tr><td class="k">Ліміти API</td><td>Клієнтський лімітер під <em>окремі</em> ліміти: 15 req/min на продукт, 10 req/min на пошук. Описовий User-Agent у формі <code>AppName/Version (email)</code> — OFF просить прямо. Backoff з повагою до 429/Retry-After, дисковий кеш (нуль повторних викликів між прогонами), обробка не-JSON тіл як retryable: сервіс віддає HTML «Page temporarily unavailable» навіть на легкому навантаженні. Живий шлях на демо — <strong>один</strong> навмисний лукап із таймаутом.</td></tr>
+        <tr><td class="k">Секрети</td><td>Реальна пастка не <code>.env</code>, а <strong>MCP-конфіг</strong>: ключ Obsidian зазвичай вставляють літералом у JSON, і цей файл комітять, бо він «виглядає як конфігурація». Інтерполяція <code>${OBSIDIAN_API_KEY}</code>, gitignore на будь-який конфіг, що може містити літерал, grep історії перед здачею. Ключ рано чи пізно потрапить у кадр — плануй ротацію в плагіні одразу після захисту, панель налаштувань тримай поза камерою.</td></tr>
+        <tr><td class="k">Скидання стану</td><td><code>make reset-state</code> — чистить аліаси, ledger і відновлює три нотатки з pristine-копії. Без цього репетиція навчить систему фразувань, і на захисті гілка «спитати користувача» <em>не спрацює</em>, бо аліас уже збережений.</td></tr>
+        <tr><td class="k">Відтворюваність</td><td>Клонування в чистий каталог і прогін усього демо <strong>лише за README</strong>. Це єдина перевірка, яка ловить забуті передумови: плагін, порт, сертифікат, змінні, датасети, seeded ledger.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="s8">
+  <div class="shead"><div class="snum">§ 08</div><h2>Демо-дані й агентний флоу</h2></div>
+
+  <div class="note risk">
+    <div class="lbl">Гілки форсуються даними, не настроєм моделі</div>
+    <p>Кожна гілка в описаному флоу залежала від того, чи модель <em>вирішить</em> її взяти. LLM-цикли нестохастичні лише на папері: на захисті модель може розв'язати все, не спитати, прийняти infeasible і просто підсумувати. <strong>Гілка, яка не спрацювала — це заявка, яку ти не показав.</strong> Тому кожна гілка робиться властивістю входу.</p>
+  </div>
+
+  <div class="tw">
+    <table>
+      <caption>Три демо-дні · синтетична персона</caption>
+      <thead><tr><th>День</th><th>Що в ньому закладено</th><th>Що це форсує</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="k">2026-08-22<br><span class="cap">чистий</span></td>
+          <td>Все розпізнається, recovery нормальний, білок у нормі, залишок ~0</td>
+          <td>Коротке замикання: агент фінішує після туліса 2. Доказ, що флоу не фіксована послідовність</td>
+        </tr>
+        <tr>
+          <td class="k">2026-08-23<br><span class="cap">брудний — основний прогін</span></td>
+          <td>Страва, якої немає в каталозі → падіння на USDA · дубль запису · «1 авокадо» в грамах · recovery 38% у Whoop-рядку · синтетичний стек, у якому магній уже 400 мг · комора навмисно затонка</td>
+          <td><code>warnings[]</code> непорожній <em>завжди</em> · дефіцит ріжеться 500→250 · <code>PROTEIN_FLOOR_BREACH</code> · <code>UL_EXCEEDED</code> · <code>feasible: false</code> зі зв'язуючим констрейнтом</td>
+        </tr>
+        <tr>
+          <td class="k">2026-08-24<br><span class="cap">невалідний</span></td>
+          <td>Немає <code>profile.md</code> · «оливкова олія 300 г» · <code>fraction: 1.5</code> у прямому виклику</td>
+          <td><code>PROFILE_INCOMPLETE</code> · <code>IMPLAUSIBLE_PORTION</code> · відсічення валідатором схеми до логіки</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="cap">Синтетичний стек добавок навмисно зібраний так, щоб за один прогін спрацювали <code>UL_EXCEEDED</code>, <code>NUTRIENT_OVERLAP</code>, <code>ABSORPTION_CONFLICT</code> і <code>FAT_SOLUBLE_NO_FAT</code> — реальний особистий стек майже гарантовано цього не зробить. Тобто синтетика дає <strong>строго краще демо</strong>, а не гірше, на додачу до знятого розкриття даних.</p>
+
+  <h3>Флоу основного прогону</h3>
+  <ol class="flow">
+    <li>Obsidian MCP: daily note + <code>profile.md</code> + <code>pantry.md</code> + <code>supplements.md</code>. Кожне число далі походить звідси.</li>
+    <li><code>resolve_food_entries</code> → 1 позиція <code>unresolved</code>, 2 <code>warnings</code>.</li>
+    <li>Повторний виклик з <code>fraction</code> і override одиниці, які агент задає <strong>сам</strong>; людський текст недоторканий. <span class="br">цикл · ліміт 2</span></li>
+    <li><code>evaluate_daily_energy_model</code>: recovery 38% &lt; 45% → дефіцит 250, не 500. <span class="br">гілка з даних</span></li>
+    <li>Білковий поріг порушено → інший шлях, ніж коли лишились просто калорії. <span class="br">гілка</span></li>
+    <li><code>check_supplement_stack</code>: магній 400 &gt; 350 мг. Порушення стають <em>типізованими констрейнтами</em>. <span class="br">залежність tool→tool</span></li>
+    <li><code>plan_gap_closing_intake</code> → <code>feasible: false</code>, зв'язуючий констрейнт названий.</li>
+    <li>Агент послаблює <strong>один</strong> констрейнт — і ніколи UL — та кличе повторно. <span class="br">цикл · ліміт 2</span></li>
+    <li>Запис блоку вердикту через Obsidian MCP. Другий прогін дає байт-ідентичний файл.</li>
+  </ol>
+</section>
+
+<section id="s9">
+  <div class="shead"><div class="snum">§ 09</div><h2>Матриця відповідності</h2></div>
+  <div class="tw">
+    <table>
+      <caption>Кожна тверда вимога завдання · статус після виправлень цього документа</caption>
+      <thead><tr><th>Вимога</th><th>Статус</th><th>Чим закрито</th></tr></thead>
+      <tbody>
+        <tr><td>Part A — конекція налаштована, tool знайдений і викликаний</td><td><span class="pill ok">так</span></td><td>Плагін «Local REST API with MCP» v5.1.0, <code>/mcp/</code>, Streamable HTTP</td></tr>
+        <tr><td>Part A — результат впливає на подальші кроки</td><td><span class="pill ok">так</span></td><td>Усе далі оперує текстом, який може дати лише Obsidian; політика дефіциту теж звідти</td></tr>
+        <tr><td>Part A — контракт tool'а розібраний</td><td><span class="pill warn">артефакт</span></td><td><code>docs/obsidian_contract.md</code>: сирий <code>list_tools</code>, один read + write tool, спостережені помилки, side effect = <strong>повна заміна нотатки</strong></td></tr>
+        <tr><td>Part A — реальний фейл готового сервера</td><td><span class="pill warn">спроєктовано</span></td><td>Зіпсований <code>OBSIDIAN_API_KEY</code> → 401 → агент <strong>перериває</strong>, не пише частковий вердикт. Був блокер §1</td></tr>
+        <tr><td>Part B — окремий процес, стартує незалежно</td><td><span class="pill ok">так</span></td><td><code>uvicorn :8931</code> в окремому терміналі; stdio відкинуто саме тому, що там клієнт породжує сервер сам</td></tr>
+        <tr><td>Part B — ≥3 змістовні туліси</td><td><span class="pill ok">4 / 3</span></td><td>Незалежний ворожий аудит: 4/4 виживають, 3 не-retrieval при вимозі 2</td></tr>
+        <tr><td>Part B — явні схеми входу <em>і виходу</em></td><td><span class="pill warn">спроєктовано</span></td><td>Pydantic на обидві сторони → <code>outputSchema</code> + <code>structuredContent</code>. Був блокер: <code>list_tools</code> віддає <code>outputSchema</code> лише якщо оголошений</td></tr>
+        <tr><td>Part B — tool до первинного джерела</td><td><span class="pill ok">так</span></td><td><code>resolve_food_entries</code>: OFF без авторизації + USDA локально; <code>evaluate_daily_energy_model</code> — Whoop CSV</td></tr>
+        <tr><td>Part B — публічний API без авторизації <em>або</em> датасет</td><td><span class="pill ok">обидва</span></td><td>OFF читається без ключа; USDA bulk без ключа; Whoop <strong>тільки експорт</strong>, не OAuth-API</td></tr>
+        <tr><td>Part B — помилка ≠ порожній успіх</td><td><span class="pill ok">так</span></td><td>Три класи, §6, з таблицею кодів у <code>docs/errors.md</code></td></tr>
+        <tr><td>Part C — 8 рядків на кожен tool</td><td><span class="pill warn">пишеться</span></td><td>§5 — повний текст; машиночитні рядки генеруються, прозові руками</td></tr>
+        <tr><td>Part D — жодних секретів</td><td><span class="pill ok">так</span></td><td>Інтерполяція в MCP-конфізі, gitignore, grep історії, ротація ключа після захисту</td></tr>
+        <tr><td>Part D — ліміти API</td><td><span class="pill warn">спроєктовано</span></td><td>Лімітер під 15/10 req/min, User-Agent, backoff, кеш. Раніше не було <em>взагалі</em> — вимога названа рубрикою прямо</td></tr>
+        <tr><td>Part D — фікстури зберігають шлях парсингу</td><td><span class="pill ok">так</span></td><td>Шов на HTTP-транспорті + <code>test_parity.py</code></td></tr>
+        <tr><td>Part D — репо відтворює демо</td><td><span class="pill warn">артефакт</span></td><td>README + <code>demo-vault/</code> + похідні датасети + lockfile; перевірка клоном у чистий каталог</td></tr>
+        <tr><td>Демо-вимога — vault без чутливих даних</td><td><span class="pill ok">так</span></td><td>Синтетична персона, синтетичний Whoop-генератор. Був блокер, і найсерйозніший</td></tr>
+        <tr><td>Не «hard-coded demo answers»</td><td><span class="pill ok">так</span></td><td>Макро завжди з складу; <code>macros_claimed</code> лише для розбіжності; аліаси комітяться порожні; <code>test_no_demo_branches.py</code></td></tr>
+        <tr><td>Не зарезервована тема</td><td><span class="pill ok">так</span></td><td>Нічого не виконує, не володіє змінною, референси фіксовані, вердикт перезаписується. Запобіжник: без міжденного порівняння інтервенцій</td></tr>
+        <tr><td>Правило мінімальної умови</td><td><span class="pill ok">не спрацьовує</span></td><td>За умови, що Obsidian викликається <strong>через MCP</strong>, а не як прямий REST</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="cap"><span class="pill ok">так</span> — закрито дизайном · <span class="pill warn">спроєктовано / артефакт</span> — рішення прийняте, лишається написати або реалізувати.</p>
+</section>
+
+<section id="s10">
+  <div class="shead"><div class="snum">§ 10</div><h2>Чекліст захисту</h2></div>
+  <div class="prose">
+    <p>Скоуп на столі — чотири туліси, шість кодів порушень, п'ять систем одиниць, сім датасетів, флоу з двома циклами, три демо-дні, live і offline, плюс фейл — <strong>не вміщується в 10–15 хвилин</strong>. Сам LLM-цикл з'їдає 2–4 хвилини на прогін. Тому: один повний прогін на брудному дні, один контракт розібраний глибоко, інтерактивне питання <em>з живого шляху зняте</em> (описується словами й показується кодом, або через <code>--assume-no</code>) — блокувати агента на людському вводі в кадрі повільно, а головне воно може й не спрацювати.</p>
+  </div>
+
+  <ul class="check">
+    <li><span class="box"></span><div><span class="t">крок 0 · до запису</span><code>make reset-state</code> — аліаси, ledger, три нотатки з pristine-копії. Панель налаштувань плагіна поза камерою.</div></li>
+    <li><span class="box"></span><div><span class="t">0:00–2:00 · старт і архітектура — пункти демо 1, 2, 7</span>Термінал 1: <code>uvicorn</code> піднімає власний сервер, показати, що він <em>уже слухає</em>. Термінал 2: <code>agent --list-tools</code> друкує обидві конекції, транспорт, ендпоінт, статус і по імені кожного туліса з однорядковим описом. <strong>Один скріншот закриває три обов'язкові пункти.</strong> Схема меж на 20 секунд.</div></li>
+    <li><span class="box"></span><div><span class="t">2:00–4:30 · готовий сервер у флоу — пункти 3, 4, 5</span>Прогін читає daily note й <code>profile.md</code>. Простежити <strong>одне значення</strong>: <code>weight_kg: 78</code> з <code>profile.md</code> → аргумент <code>profile.weight_kg</code> → білковий поріг 1.8 × 78 = 140 г → <code>PROTEIN_FLOOR_BREACH</code> → рядок у вердикті. Сорок п'ять секунд, відрепетировано дослівно. Далі контракт Obsidian-туліса: назва, дослівний опис, аргументи, повернення, помилки, і side effect — <em>повна заміна нотатки</em> з запобіжником.</div></li>
+    <li><span class="box"></span><div><span class="t">4:30–8:30 · власний сервер end-to-end — пункти 6, 8</span>Повний прогін брудного дня. Показати <code>--verbose</code> із сирими MCP-викликами. Глибоко розібрати <strong>один</strong> контракт: <code>check_supplement_stack</code>, і в ньому одне дизайн-рішення — <code>ul_scope</code> плюс <code>scope_blocked</code>: чому порівняння повнораціонного магнію з лімітом 350 мг флагувало б здоровий раціон, і чому tool радше відмовляється оцінити правило, ніж порівнює неспівставні тотали.</div></li>
+    <li><span class="box"></span><div><span class="t">8:30–10:30 · фейл і фікстури — пункт 9</span><strong>Зіпсований <code>OBSIDIAN_API_KEY</code></strong> — одна клавіша, детермінований 401, не залежить від того, як швидко закриється Obsidian. Показати типізовану помилку в терміналі, <em>відсутність</em> часткового вердикту в нотатці, і відмінний код виходу. Наголос: «vault недосяжний» і «сьогодні нічого не залоговано» — це два різні результати, і в цьому весь сенс. Потім один живий OFF-лукап і той самий у replay — ідентичний парсинг.</div></li>
+    <li><span class="box"></span><div><span class="t">10:30–14:00 · питання і варіації</span><strong>Валідна зміна:</strong> <code>recovery_threshold_pct: 45 → 30</code> в <code>profile.md</code> — і дефіцит стає 500, і кожне число далі змінюється. <strong>Невалідний вхід:</strong> <code>fraction: 1.5</code> — відсічений схемою до логіки, поруч із порожнім успіхом (<code>no_reference: ["epa_dha"]</code>). <strong>Side effect:</strong> живе навчання аліаса — unresolved із кандидатами → підтвердження → повторний прогін → confidence 1.0.</div></li>
+  </ul>
+
+  <h3>Питання, на які треба мати відрепетирувану відповідь</h3>
+  <ul class="bare">
+    <li><em>Звідки взялось це число?</em> → <code>reference_id</code> + дослівна зноска + рік звіту. П'ять різних звітів NASEM 1997–2011, і кожен рядок таблиці це знає.</li>
+    <li><em>Які UL стосуються лише добавок?</em> → магній (pharmacological agent only), фолієва кислота, ніацин, синтетичний вітамін E. Решта — сумарне споживання.</li>
+    <li><em>Чому не окремий валідатор п'ятим тулісом?</em> → критерій 4 — тест <em>між</em> тулісами; окремий валідатор не мав би власних входів, крім виходу першого.</li>
+    <li><em>Чому не stdio?</em> → там клієнт породжує сервер дочірнім процесом, і вимогу «стартує незалежно» не показати.</li>
+    <li><em>Це медичні рекомендації?</em> → цитована арифметика проти опублікованої таблиці з показаною версією й порогом — це облік. UL — популяційна величина, сліпа до медикаментів і супутніх станів, тому warn, не block, і <code>clinician_override</code> у схемі. Слово «безпечно» не вживається ніде.</li>
+  </ul>
+
+  <div class="note risk">
+    <div class="lbl">Чого не робити</div>
+    <p><strong>Не додавай п'ятий tool.</strong> Це +1 бал у найкращому разі, а швидше нуль: ще одна контрактна таблиця, ще один шанс на розходження з кодом, ще дві хвилини захисту, яких немає.</p>
+    <p><strong>Не поглиблюй планувальник і не розширюй каталог.</strong> Каталог кейтерингу й таблиці нормалізації одиниць — два найбільших часових колодязі з найменшою граничною віддачею: за три добре задокументовані страви дають стільки ж балів, скільки за сорок.</p>
+    <p><strong>Не роби Telegram-бота, нотифікацій і вебінтерфейсу до захисту.</strong> В README, розділ Future work — і за це навіть нарахують у критерії 2 як усвідомлені обмеження.</p>
+    <p>Ліміт на решту роботи: <strong>35–40 балів зі 100 не візьме жоден додатковий код.</strong> Це робота технічного письменника, не інженера. Критерій 5 платить п'ять балів за один навмисно зламаний API-ключ.</p>
+  </div>
+</section>
+
+<footer class="masthead" style="border-top-width:3px">
+  <div class="eyebrow">кінець документа</div>
+  <p class="standfirst">Верифіковано 23.08.2026: 7 паралельних агентів, 163 інструментальні виклики. Числа UL, коефіцієнти конверсій, ліміти й ліцензії перевірені проти первинних джерел; ревізія MCP і стан Obsidian-плагіна — проти специфікації та вихідного коду. Перед реалізацією перепровір версію плагіна й ревізію специфікації: обидва рухаються.</p>
+</footer>
+
+</div>
