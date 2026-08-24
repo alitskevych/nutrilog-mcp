@@ -13,6 +13,9 @@ agent:                        ## terminal 2: one agent run (DAY=YYYY-MM-DD)
 doctor:                       ## both MCP connections + inference provider, one screenful
 	uv run python -m agent --doctor
 
+read-day:                     ## stage one: gather the day's inputs from the vault (DAY=YYYY-MM-DD)
+	uv run python -m agent --date $(DAY)
+
 test:
 	uv run pytest -q
 

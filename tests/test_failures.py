@@ -1,0 +1,144 @@
+"""Locks the failure taxonomy, which is the only thing standing between four distinct
+problems and one useless message.
+
+Every case here was provoked against a live Obsidian connection first; the exception
+shapes below are the ones that actually came back. They are pinned as tests because both
+wrappers involved — anyio's `ExceptionGroup` and the MCP client's generic `-32603` — are
+easy to reintroduce, and when they are back all four failures look the same again.
+"""
+
+from __future__ import annotations
+
+import ssl
+
+import pytest
+
+from agent.failures import (
+    TAXONOMY,
+    UNCLASSIFIED,
+    AgentAborted,
+    FailureClass,
+    classify,
+    classify_text,
+    describe,
+    leaves,
+    render,
+    spec_for,
+)
+
+
+def _grouped(inner: BaseException) -> BaseException:
+    """anyio's wrapper, which is what a caller actually receives."""
+    return BaseExceptionGroup("unhandled errors in a TaskGroup", [inner])
+
+
+# (label, exception, hint, expected class) — hints stand in for what the transport recorded.
+CASES = [
+    (
+        "refused key, status recovered from the transport",
+        _grouped(RuntimeError("Server returned an error response")),
+        "http 401",
+        FailureClass.OBSIDIAN_UNAUTHORISED,
+    ),
+    (
+        "missing note",
+        _grouped(RuntimeError("File not found: daily/2026-01-15.md")),
+        "",
+        FailureClass.OBSIDIAN_NOTE_NOT_FOUND,
+    ),
+    (
+        "nothing listening",
+        _grouped(ConnectionRefusedError(61, "Connect call failed ('127.0.0.1', 27124)")),
+        "",
+        FailureClass.OBSIDIAN_UNREACHABLE,
+    ),
+    (
+        "untrusted self-signed certificate",
+        _grouped(ssl.SSLCertVerificationError('"Obsidian Local REST API" certificate is not trusted')),
+        "",
+        FailureClass.OBSIDIAN_TLS_UNTRUSTED,
+    ),
+]
+
+
+@pytest.mark.parametrize("label,error,hint,expected", CASES, ids=[c[0] for c in CASES])
+def test_each_failure_classifies_through_the_wrapper(label, error, hint, expected) -> None:
+    assert classify(error, hint=hint).code is expected
+
+
+def test_every_class_has_its_own_exit_code() -> None:
+    """A shared exit code makes a wrapper script unable to tell two problems apart."""
+    codes = [spec.exit_code for spec in TAXONOMY]
+    assert len(codes) == len(set(codes))
+    assert UNCLASSIFIED.exit_code not in codes
+
+
+def test_the_401_needs_the_transport_hint() -> None:
+    """Without the captured status this is indistinguishable from any other server error.
+
+    The MCP client reports it as a generic JSON-RPC internal error, so the HTTP status has
+    to be carried out of the transport or the class is unrecoverable.
+    """
+    bare = _grouped(RuntimeError("Server returned an error response"))
+    assert classify(bare).code is FailureClass.UNCLASSIFIED
+    assert classify(bare, hint="http 401").code is FailureClass.OBSIDIAN_UNAUTHORISED
+
+
+def test_tls_falls_back_to_its_class_on_an_unfamiliar_message() -> None:
+    assert classify(_grouped(ssl.SSLError("novel handshake failure"))).code is (
+        FailureClass.OBSIDIAN_TLS_UNTRUSTED
+    )
+
+
+def test_unmatched_failure_is_not_silently_absorbed() -> None:
+    """A class that matches everything explains nothing, so unknown stays unknown."""
+    spec = classify(_grouped(RuntimeError("something entirely new")))
+    assert spec.code is FailureClass.UNCLASSIFIED
+    assert "add a signature" in spec.remediation.lower()
+
+
+def test_group_wrapper_is_stripped_from_the_description() -> None:
+    described = describe(_grouped(ConnectionRefusedError(61, "Connect call failed ('127.0.0.1', 27124)")))
+    assert "unhandled errors in a TaskGroup" not in described
+    assert "27124" in described
+
+
+def test_cause_chains_are_followed_to_the_root() -> None:
+    root = ConnectionRefusedError(61, "Connection refused")
+    middle = OSError("All connection attempts failed")
+    middle.__cause__ = root
+    assert "ConnectionRefusedError" in describe(_grouped(middle))
+
+
+def test_typed_abort_is_findable_among_the_leaves() -> None:
+    """Raised inside a session, it arrives wrapped — so `except AgentAborted` misses it."""
+    aborted = AgentAborted(spec_for(FailureClass.OBSIDIAN_NOTE_NOT_FOUND), "daily/x.md: File not found")
+    found = [leaf for leaf in leaves(_grouped(aborted)) if isinstance(leaf, AgentAborted)]
+    assert found and found[0].spec.exit_code == 11
+
+
+def test_tool_reported_errors_classify_from_their_payload() -> None:
+    """The plugin reports a missing note inside a successful response, not by raising."""
+    assert classify_text("File not found: daily/x.md").code is FailureClass.OBSIDIAN_NOTE_NOT_FOUND
+
+
+def test_rendered_message_is_not_a_traceback_and_states_that_nothing_was_written() -> None:
+    spec = spec_for(FailureClass.OBSIDIAN_UNAUTHORISED)
+    text = render(spec, "MCPError: Server returned an error response", stage="reading inputs")
+    assert "Traceback" not in text
+    assert "no verdict was written" in text, "the abort guarantee has to be visible, not implied"
+    assert f"exit {spec.exit_code}" in text
+    assert spec.remediation in text
+
+
+def test_note_not_found_remediation_separates_it_from_an_empty_day() -> None:
+    """The distinction this whole taxonomy exists to preserve."""
+    spec = spec_for(FailureClass.OBSIDIAN_NOTE_NOT_FOUND)
+    assert "nothing logged" in spec.remediation
+
+
+def test_every_spec_documents_how_to_provoke_it() -> None:
+    """A failure nobody can reproduce cannot be demonstrated at a defence."""
+    for spec in TAXONOMY:
+        assert spec.how_to_provoke
+        assert spec.remediation

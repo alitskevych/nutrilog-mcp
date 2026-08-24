@@ -101,24 +101,60 @@ def nutrilog_spec(env: dict[str, str] | None = None) -> ConnectionSpec:
     )
 
 
-def _http_client(spec: ConnectionSpec) -> httpx2.AsyncClient:
+@dataclass
+class HttpTrace:
+    """Records non-2xx HTTP responses so a failure can be classified by status.
+
+    The MCP client reports a rejected request as a generic JSON-RPC internal error
+    (`-32603`, "Server returned an error response") and drops the HTTP status on the way.
+    That status is the difference between "the key was refused" and "the note is missing",
+    so it is captured here at the transport and handed to the classifier as a hint.
+    """
+
+    statuses: list[int] = field(default_factory=list)
+
+    @property
+    def last(self) -> int | None:
+        return self.statuses[-1] if self.statuses else None
+
+    def hint(self) -> str:
+        return f"http {self.last}" if self.last else ""
+
+
+def _http_client(spec: ConnectionSpec, trace: HttpTrace) -> httpx2.AsyncClient:
     headers = {}
     if spec.api_key:
         headers["Authorization"] = f"Bearer {spec.api_key}"
     verify: bool | str = True
     if spec.ca_bundle and Path(spec.ca_bundle).exists():
         verify = spec.ca_bundle
-    return httpx2.AsyncClient(headers=headers, verify=verify, timeout=CONNECT_TIMEOUT_S)
+    async def record(response) -> None:
+        if response.status_code >= 400:
+            trace.statuses.append(response.status_code)
+
+    return httpx2.AsyncClient(
+        headers=headers,
+        verify=verify,
+        timeout=CONNECT_TIMEOUT_S,
+        event_hooks={"response": [record]},
+    )
 
 
 @asynccontextmanager
-async def open_session(spec: ConnectionSpec):
-    """Open an MCP session, negotiating the protocol revision rather than assuming one."""
-    client = _http_client(spec)
+async def open_session(spec: ConnectionSpec, trace: HttpTrace | None = None):
+    """Open an MCP session, yielding it with the transport trace beside it.
+
+    The trace can be supplied by the caller, and for the failure paths it has to be: a
+    rejected key fails during negotiation, inside this context manager, so a trace created
+    here would be gone by the time the caller's `except` runs. Owning it outside is what
+    keeps the HTTP status available where the classification happens.
+    """
+    trace = trace if trace is not None else HttpTrace()
+    client = _http_client(spec, trace)
     async with streamable_http_client(spec.url, http_client=client) as streams:
         async with ClientSession(streams[0], streams[1]) as session:
             await negotiate_auto(session)
-            yield session
+            yield session, trace
 
 
 def negotiated_revision(session: ClientSession) -> tuple[str, str]:

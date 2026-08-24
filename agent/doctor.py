@@ -21,35 +21,25 @@ from __future__ import annotations
 
 import asyncio
 import os
-import ssl
 from dataclasses import dataclass
 
 import httpx2
 
 from agent.connections import (
     ConnectionSpec,
+    HttpTrace,
     negotiated_revision,
     obsidian_spec,
     nutrilog_spec,
     open_session,
 )
+from agent.failures import classify, describe
 
 OK = "ok"
 DOWN = "down"
 
-# Failure classes worth telling apart, because each has a different fix and they are
-# indistinguishable if you only print the traceback.
-FAILURE_HINTS = (
-    ("certificate verify failed", "self-signed certificate rejected — set SSL_CERT_FILE to the plugin's .crt, or enable plain HTTP on 27123"),
-    ("connection refused", "nothing is listening — is the process started, and is the plugin loaded in the open vault?"),
-    ("all connection attempts failed", "nothing is listening on that port — start the process, or reload the plugin so Obsidian loads it"),
-    ("401", "the API key was refused — check OBSIDIAN_API_KEY against the plugin's settings"),
-    ("403", "the request was rejected after authenticating — check the plugin's bindings"),
-    ("404", "the endpoint path is wrong — the MCP endpoint is /mcp/, not /"),
-    ("timed out", "the endpoint accepted the connection but never answered"),
-)
-
-
+# Failure classification lives in agent/failures.py, which is also what the run path uses.
+# Two tables would drift, and the one that drifted would be the one nobody ran.
 @dataclass
 class ToolReport:
     name: str
@@ -72,47 +62,6 @@ class ConnectionReport:
         return len(self.tools or [])
 
 
-def _leaves(error: BaseException) -> list[BaseException]:
-    """Flatten an exception tree to the causes that actually say something.
-
-    anyio wraps transport failures in an `ExceptionGroup`, whose own message is
-    "unhandled errors in a TaskGroup" — which is exactly as useful as printing nothing.
-    Unwrapping matters here more than anywhere else in this file: the whole reason
-    `--doctor` exists is that "certificate rejected" and "nothing is listening" need
-    different fixes, and they are indistinguishable while the wrapper is what gets shown.
-    """
-    if isinstance(error, BaseExceptionGroup):
-        return [leaf for sub in error.exceptions for leaf in _leaves(sub)]
-    nested = []
-    for cause in (error.__cause__, error.__context__):
-        if cause is not None and cause is not error:
-            nested.extend(_leaves(cause))
-    return [error, *nested]
-
-
-def _describe(error: BaseException) -> str:
-    """The innermost distinct causes, outermost first, as one line."""
-    seen: list[str] = []
-    for leaf in _leaves(error):
-        text = f"{type(leaf).__name__}: {leaf}".strip()
-        if text and text not in seen and "unhandled errors in a TaskGroup" not in text:
-            seen.append(text)
-    return " <- ".join(seen[:3])[:240] or f"{type(error).__name__}: {error}"[:240]
-
-
-def _classify(error: BaseException) -> str | None:
-    """Match the whole exception tree against known failure shapes, not just the top."""
-    haystack = " ".join(
-        f"{type(leaf).__name__}: {leaf}" for leaf in _leaves(error)
-    ).lower()
-    for needle, hint in FAILURE_HINTS:
-        if needle in haystack:
-            return hint
-    if any(isinstance(leaf, ssl.SSLError) for leaf in _leaves(error)):
-        return "TLS failed for a reason not matched above — inspect the certificate chain"
-    return None
-
-
 def _summarise(description: str | None) -> str:
     """First sentence of the model-facing description, which is what guides selection."""
     if not description:
@@ -123,8 +72,9 @@ def _summarise(description: str | None) -> str:
 
 async def probe(spec: ConnectionSpec) -> ConnectionReport:
     """Probe one connection. Never raises: a failed probe is the finding."""
+    trace = HttpTrace()
     try:
-        async with open_session(spec) as session:
+        async with open_session(spec, trace) as (session, _):
             revision, via = negotiated_revision(session)
             listing = await session.list_tools()
             tools = [
@@ -139,7 +89,10 @@ async def probe(spec: ConnectionSpec) -> ConnectionReport:
             ]
             return ConnectionReport(spec, OK, revision, via, sorted(tools, key=lambda t: t.name))
     except BaseException as error:  # noqa: BLE001 — the whole point is to report anything
-        return ConnectionReport(spec, DOWN, failure=_describe(error), hint=_classify(error))
+        spec_hit = classify(error, hint=trace.hint())
+        return ConnectionReport(
+            spec, DOWN, failure=describe(error), hint=spec_hit.remediation
+        )
 
 
 @dataclass

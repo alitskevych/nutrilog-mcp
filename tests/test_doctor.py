@@ -5,10 +5,9 @@ server up, one down, nothing configured. So these tests cover the reporting logi
 synthetic failures rather than a live endpoint — the live path is exercised by running
 `make doctor`, and its output is not something a test can assert without Obsidian open.
 
-The unwrapping test is the one that matters. anyio wraps transport errors in an
-`ExceptionGroup` whose own message is "unhandled errors in a TaskGroup", and while that
-wrapper is what gets printed, a rejected certificate and an unlistened port look
-identical — which defeats the only reason this command exists.
+Classification itself lives in `agent/failures.py` and is tested in `test_failures.py`:
+`--doctor` and the run path deliberately share one taxonomy, because two would drift and
+the one that drifted would be the one nobody ran.
 """
 
 from __future__ import annotations
@@ -23,8 +22,6 @@ from agent.doctor import (
     ConnectionReport,
     InferenceReport,
     ToolReport,
-    _classify,
-    _describe,
     probe_inference,
     render,
 )
@@ -33,41 +30,6 @@ from agent.doctor import (
 def _grouped(inner: BaseException) -> BaseException:
     """The shape anyio actually produces around a transport failure."""
     return BaseExceptionGroup("unhandled errors in a TaskGroup", [inner])
-
-
-def test_exception_group_wrapper_is_unwrapped() -> None:
-    refused = ConnectionRefusedError(61, "Connect call failed ('127.0.0.1', 27124)")
-    described = _describe(_grouped(refused))
-    assert "unhandled errors in a TaskGroup" not in described
-    assert "ConnectionRefusedError" in described
-    assert "27124" in described, "the port is the most useful token in the whole message"
-
-
-def test_refused_connection_is_classified_through_the_wrapper() -> None:
-    hint = _classify(_grouped(ConnectionRefusedError(61, "Connection refused")))
-    assert hint is not None
-    assert "listening" in hint
-
-
-def test_certificate_failure_is_classified_differently_from_a_dead_port() -> None:
-    """These two are the whole point: same symptom on screen, different fixes."""
-    tls = _classify(_grouped(ssl.SSLCertVerificationError("certificate verify failed: self signed")))
-    dead = _classify(_grouped(ConnectionRefusedError(61, "Connection refused")))
-    assert tls is not None and dead is not None
-    assert tls != dead
-    assert "SSL_CERT_FILE" in tls
-
-
-def test_unrecognised_tls_failure_still_says_it_was_tls() -> None:
-    hint = _classify(_grouped(ssl.SSLError("some novel handshake problem")))
-    assert hint is not None and "TLS" in hint
-
-
-def test_nested_cause_chains_are_followed() -> None:
-    inner = ConnectionRefusedError(61, "Connection refused")
-    outer = OSError("All connection attempts failed")
-    outer.__cause__ = inner
-    assert "ConnectionRefusedError" in _describe(_grouped(outer))
 
 
 def test_placeholder_inference_config_is_reported_and_never_sent() -> None:
