@@ -887,7 +887,8 @@ violations[]    code enum, severity enum
                    |clinical_outcome],
                 reference_id, footnote_verbatim,
                 exclusion_clause, window_days
-within_limits[] nutrient, observed, limit, headroom_pct
+within_limits[] nutrient, basis, observed, limit,
+                unit, headroom_pct
 no_reference[]  nutrient — ліміту не існує, НЕ порушення
 scope_blocked[] nutrient, ul_scope, reason enum
                   [TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION
@@ -1232,7 +1233,7 @@ nutrilog-mcp/
     <li>Білковий поріг порушено → інший шлях, ніж коли лишились просто калорії. <span class="br">гілка</span></li>
     <li>Агент передає <code>micros[]</code> з першого туліса у <code>food_micronutrients</code> третього — кожен нутрієнт у тому <code>basis</code>, у якому виражений його ліміт. Без цього кроку <code>TOTAL</code>-ліміти йдуть у <code>scope_blocked</code> і жодного разу не оцінюються по-справжньому. <span class="br">залежність tool→tool</span></li>
     <li><code>check_supplement_stack</code>: магній 400 &gt; 350 мг (<code>PHARMACOLOGICAL_ONLY</code>, внесок їжі не потрібен) · цинк із добавки <em>плюс</em> цинк із їжі перевіряється проти <code>TOTAL</code>-ліміту 40 мг · вітамін D без переданого внеску їжі → <code>scope_blocked</code>. Порушення стають <em>типізованими констрейнтами</em>.</li>
-    <li>Агент виводить <code>gap.nutrient_ceilings[]</code> із <code>within_limits[].limit − observed</code> — саме це робить констрейнт плану обчислюваним, а не декоративним. <span class="br">залежність tool→tool</span></li>
+    <li>Агент виводить <code>gap.nutrient_ceilings[]</code> із <code>within_limits[].limit − observed</code>, у тій одиниці й тому базисі, у яких написаний ліміт (<code>folate 200 mcg, folic_acid</code>, не «200 mg»). <strong>Чесна межа:</strong> стелі передаються, але граф не піднімає жодного <code>DO_NOT_INCREASE_NUTRIENT</code>, а планувальник консультується зі стелями рівно під такий констрейнт — тому <code>NUTRIENT_CEILING</code> як <code>binding_constraint</code> у демо не спрацьовує. Жива tool→tool залежність, яку варто показувати, інша й сильніша: <code>food_micronutrients</code> із <code>resolve_food_entries</code> перетворює <code>scope_blocked</code> на <code>UL_EXCEEDED zinc 54.8 проти 40</code>. <span class="br">залежність tool→tool</span></li>
     <li><code>plan_gap_closing_intake</code> → <code>feasible: false</code>, зв'язуючий констрейнт названий.</li>
     <li>Агент послаблює <strong>один</strong> констрейнт — і ніколи UL — та кличе повторно. <span class="br">цикл · ліміт 2</span></li>
     <li>Запис блоку вердикту через Obsidian MCP. Другий прогін дає байт-ідентичний файл.</li>

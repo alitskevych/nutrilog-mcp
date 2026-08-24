@@ -14,11 +14,22 @@ five commands. If time runs short, the cut list at the bottom is already in the 
 make reset-state
 ```
 
-Not optional, and not tidiness. Without it a rehearsal teaches the system the phrasings it is
-about to be asked about: the alias store learns «мигдаль жменя», and the branch that was
-supposed to miss, offer candidates and wait resolves silently at confidence 1.0 instead. The
-most convincing sixty seconds of the demo is exactly the part that stops working, and it
-stops working *quietly*.
+Not optional, and not tidiness. Two separate things it puts back, and the second one is the
+one that bites:
+
+**The verdict sections.** A run writes into `demo-vault/daily/<DAY>.md`, so the second run
+patches an already-written section and the diff you point at is no longer the first-write
+diff. The three notes come back from `pristine/`.
+
+**The alias store.** Rehearse segment 5's confirmation step and `data/ledger.sqlite` now
+exists with «мигдаль жменя» in it — which is the point of the step. Run the take without
+resetting and that entry resolves silently at confidence 1.0, so the branch that was supposed
+to miss, offer five candidates and wait never fires. The most convincing sixty seconds of the
+demo is exactly the part that stops working, and it stops working *quietly*.
+
+Measured over three back-to-back rehearsal passes: with no confirmation step, nothing is
+written to the ledger at all — the stub model declines to break a tie, so the file is never
+created. The hazard is created by the demo, not by the runs.
 
 Then, in order:
 
@@ -28,7 +39,9 @@ Then, in order:
    in Settings → Local REST API right after the defence.
 3. `make server` in terminal 1, and leave it running. It must be listening *before* the agent
    exists — that is the point of it being a separate process.
-4. `make doctor` once, to warm the caches and confirm all three blocks are green.
+4. `make doctor` once, to warm the caches. **Four** blocks, and the command exits 0: the two
+   MCP connections and the dependency check read `[OK]`, the inference provider reads
+   `[STUB]`, which counts as healthy. Nothing is colour-coded — do not say "green".
 5. Terminal font large enough to read at 1080p. `make agent-verbose` output is the densest
    thing that will be on screen.
 
@@ -49,10 +62,13 @@ submission.
 | 5. Variations and questions | 3:30 | — |
 | **Total** | **13:30** | all nine |
 
-Runs are fast enough not to be a constraint. The model is called at most four times per day —
-three interpretations plus the verdict on the dirty day, one verdict on the others — so a run
-is 14–26 seconds, not minutes, and all three days fit inside a minute together. That is a
-consequence of the graph: in a free-running loop every step is a round trip.
+Runs are not a constraint. **Measured, with the shipped `.env`** (no provider, so the
+deterministic stub answers): every command in this script finishes in 1.0–1.4 seconds, and
+the whole nine-command sequence is about ten seconds of machine time — 1% of the budget. With
+a provider configured, the model is called at most four times per day — three interpretations
+plus the verdict on the dirty day, one verdict on the others — which puts a run at roughly
+15–25 seconds and all three days inside a minute. Either way the ceiling is the graph: in a
+free-running loop every step is a round trip.
 
 ---
 
@@ -69,7 +85,8 @@ Terminal 2:
 make doctor
 ```
 
-One screenful, three demo points. Point at:
+Three demo points in one command — 60 lines, so plan to scroll rather than promising it all
+fits. Point at:
 
 - **both connections up**, with their endpoints and transports;
 - **the negotiated revision, per connection** — Obsidian `2025-11-25` via the `initialize`
@@ -78,9 +95,12 @@ One screenful, three demo points. Point at:
   the modern path and falls back. A single number would be wrong about one of them.*
 - **16 tools on Obsidian, 0 with an output schema; 4 on ours, 4 with one.** That covers point
   7 and pre-empts the structured-output question in the same breath.
-- **the third block: the inference provider.** Say: *it is the only live network dependency
-  with no offline mode — Open Food Facts has fixtures, the model does not — so it is reported
-  here rather than surfacing later as "the agent is broken".*
+- **the third block: the inference provider.** Say: *nothing else in a run touches the
+  network — every dataset is committed, and the custom server makes no outbound calls at all —
+  so this is the only live dependency there is. It is reported here rather than surfacing
+  later as "the agent is broken".* If asked about API fixtures: *the assignment requires them
+  of a server that calls a network API at runtime; this one does not, so its prepared dataset
+  is the deterministic demo input.*
 
 Twenty seconds on the boundary diagram, then move.
 
@@ -241,8 +261,11 @@ make agent-dry DAY=2026-08-23
 ```
 
 Recovery that day is 38%. At a threshold of 45 the low-recovery branch fires and the deficit
-is cut to 250; at 30 it does not, the full 500 applies, and every number after it moves —
-the remaining kcal, the protein gap, whether the planner is called at all.
+is cut to 250; at 30 it does not. Measured, exactly three things move: the applied deficit
+(250 → 500), its stated reason (`low_recovery` → `user_override`), and the remaining budget
+(378 → 128 kcal), which carries into the planner's gap and the relaxation line. What does
+*not* move is the protein gap — 71 g either way, because the floor is a function of weight,
+not of the deficit — and the planner still runs both times. Say the three, not "everything".
 
 Say: *the policy is the user's declaration, read from their own note, not a constant in the
 server. All nine constants are optional inputs with documented defaults, which is exactly what
@@ -253,7 +276,7 @@ chosen to agree with this note, so for a while the graph forwarded none of them 
 identical numbers. The note looked load-bearing and was decorative. The regression test asserts
 the **argument**, not the result, because the result agrees either way.*
 
-### An invalid input — rejected before any logic runs
+### An invalid input — refused by the schema, before the tool's own logic
 
 ```bash
 uv run python -m agent --date 2026-08-24 --profile-note profile-incomplete.md
@@ -265,44 +288,72 @@ FAILED  NUTRILOG_TOOL_REFUSED  (exit 21)
 ```
 
 *The tool refuses rather than substituting a population mean. A refusal is an answer, and it
-arrives in the same structured shape as any other.* Then one extra sentence, because it is a
+arrives in the same structured shape as any other.* Note what happens first: resolution runs
+to completion over the whole journal, and only the second tool refuses — the failure is
+scoped to the tool whose contract was violated, not to the run. Then one extra sentence, because it is a
 better story than the refusal itself: *the agent used to raise `KeyError` here before the call
 was ever made, which stole the tool's right to refuse with its own documented code. It now
 passes through whatever the note carried and lets the schema reject it.*
 
 ### Empty success, side by side
 
-Worth thirty seconds because it is half of a rubric criterion. In the same run output:
+Worth thirty seconds because it is half of a rubric criterion. Three of them are on screen in
+the dirty day's own verdict, in Ukrainian rather than as JSON keys:
 
-- `no_reference: ["epa_dha", "vitamin_b12"]` — no upper limit exists in the DRIs at all. Not a
-  violation.
-- `scope_blocked: [...]` — a total-scope limit with no food contribution. The tool declined to
+- «Ліміту не існує: epa_dha, vitamin_b12» — `no_reference`. No upper limit exists in the DRIs
+  at all, so this is not a violation.
+- «Не оцінено vitamin_b6 / vitamin_d: TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION» —
+  `scope_blocked`. A total-scope limit with no food contribution; the tool declined to
   evaluate the rule.
-- `feasible: false` with a named binding constraint — searched, and there is no answer.
-- `reconciliation: null` when the weight series is too thin — an absent block whose reason
-  arrives as a flag.
+- `plan pass 1: feasible=False, binding PROTEIN_FLOOR_VS_KCAL_CEILING` in the trace —
+  searched, and there is no answer.
 
-*Four empty results, each with a reason. None of them is a zero, and none of them is a
-failure.*
+*Three empty results, each with a reason. None of them is a zero, and none of them is a
+failure.* A fourth, `adherence: null`, is in the supplement tool's payload whenever
+`window_days` is 1 — one day cannot describe adherence — but it does not reach the verdict, so
+do not promise it on screen. `reconciliation` is **not** null on any demo day: the profile
+note carries six dated weigh-ins, so the calibration block is filled, and its own null path
+needs a thinner series than the demo has.
 
 ### The alias loop — the best sixty seconds available
+
+Three commands, and the third is the one that lands.
 
 ```bash
 make agent-verbose DAY=2026-08-23
 ```
 
-«мигдаль жменя» matches five almond variants — 0.967, 0.950, 0.917, 0.900, 0.883 — and the
-top two are 0.017 apart, so the model declines to choose and the entry stays
-`AMBIGUOUS_MULTI_MATCH` carrying all five candidates.
-Confirm one, re-run, and it resolves at confidence 1.0 — learned, in the ledger, which ships
-empty. *Guessing between near-equals is exactly what produces a silently wrong day.*
+Under `--- resolved.unresolved ---`, «мигдаль жменя» matches five almond variants — 0.967,
+0.950, 0.917, 0.900, 0.883 — and the top two are 0.017 apart. The model declines to choose
+and the entry stays `AMBIGUOUS_MULTI_MATCH` carrying all five candidates. Say: *guessing
+between near-equals is exactly what produces a silently wrong day, and the model is not
+allowed to do it.*
+
+```bash
+uv run python -m agent --date 2026-08-23 --dry-run --confirm 'мигдаль жменя=usda:170567'
+```
+
+`resolve pass 1: 4 resolved, 2 unresolved, 1 confirmed alias(es) applied`. Then, **without
+the flag**:
+
+```bash
+make agent-dry DAY=2026-08-23
+```
+
+`4 resolved, 2 unresolved` again. It was learned: `data/ledger.sqlite` now exists and did not
+before — the store ships empty and this is what fills it. *The decision was the user's, it was
+kept, and the model never got a vote.*
 
 ---
 
 ## Questions to have rehearsed
 
-**Where did that number come from?** `reference_id` plus the verbatim footnote plus the report
-year. Five different NASEM reports between 1997 and 2019, and every row knows which one.
+**Where did that number come from?** Every violation carries a `reference_id`, and the report
+and year travel inside its `detail` — `appJ_tab9:zinc:31-50 y`, "Dietary Reference Intakes for
+Vitamin A … and Zinc, 2001". **Seven** different NASEM reports between 1997 and 2019 feed the
+792 rows, and every row knows which one. A verbatim footnote exists where the source table
+carries one — 14 of the 36 nutrients, magnesium among them; zinc has none, and its
+`footnote_verbatim` says so in as many words rather than being empty.
 
 **Which limits apply only to supplements?** Magnesium (pharmacological agent only), folic
 acid, niacin, synthetic vitamin E. Everything else is total intake — and the table says so in
@@ -328,7 +379,8 @@ independently" stops being demonstrable.
 **Why a graph rather than an agent loop?** Three reasons. Branches are properties of the data,
 so a branch cannot fail to fire because the model felt otherwise. The iteration limits are
 counted by the graph, not requested in a prompt. And only the tool a node needs is bound to
-that node — all four schemas together are ~36k tokens, and sending them every turn is waste.
+that node — `docs/tools_schemas.json` is about 31k tokens as committed, ~23k serialised
+compactly, and sending that every turn is waste.
 
 **Why not a fifth tool?** The obvious candidate is a journal validator, and it would have no
 inputs of its own beyond the first tool's output — the same tool with a different response
@@ -338,8 +390,9 @@ makes it computable lives.
 **Is this medical advice?** No. It is cited arithmetic against a published table whose version
 and thresholds are on screen. Upper intake levels are population reference values, blind to
 medication and comorbidity, so a breach is a warning carrying the source's own exclusion
-clause — never a block. `clinician_override` is in the schema. The word "safe" appears nowhere
-in the system.
+clause — never a block. `clinician_override` is in the schema. No intake is ever described as
+safe: three tests forbid " is safe", "safe to take" and "safe level" from the tool prose, the
+catalog and the rationale.
 
 **Isn't this the reserved topic?** It launches nothing, owns no variable, and compares a day a
 human wrote against fixed references it cannot change; the verdict is overwritten rather than
@@ -348,10 +401,13 @@ they never accumulate is conclusions about interventions. The safeguard is that 
 comparison of interventions exists, and adding one would make the objection fair.
 
 **How do you know the demo data isn't hard-coded answers?** Three ways, and they are
-structural rather than assertions. Macros are always computed from `components[]`; a test
-asserts every entry carries `provenance: estimated_from_components`. The catalog is wider than
-the demo days, and at least one dish eaten on a demo day is deliberately absent so the
-fallback is visible. And the alias store ships empty — the learning happens on camera.
+structural rather than assertions. Every entry carries a non-empty `components_used[]` and its
+macros are summed from it — a test asserts exactly that, because macros without components
+would be a stored total; a catalog dish then reports `provenance: estimated_from_components`
+and a plain weighed USDA row reports `usda_measured`, which is the honest distinction rather
+than one label for both. The catalog is wider than the demo days, and at least one dish eaten
+on a demo day is deliberately absent so the fallback is visible. And the alias store ships
+empty — you just watched it being filled.
 
 ---
 

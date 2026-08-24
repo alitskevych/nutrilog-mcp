@@ -17,7 +17,7 @@ Regenerate with `make gen-docs`. Do not edit the generated rows here — edit th
 
 | | |
 |---|---|
-| Generated at | 2026-08-24T15:16:36+00:00 |
+| Generated at | 2026-08-24T17:57:21+00:00 |
 | Endpoint | `http://127.0.0.1:8931/mcp` |
 | Negotiated revision | `2026-07-28` via `server/discover` |
 | Tools | 4 |
@@ -209,8 +209,10 @@ interesting thing in it.
 | Field | Type | Required | Constraints / default |
 |---|---|---|---|
 | `nutrient` | Nutrient | **yes** | — |
+| `basis` | Basis | **yes** | — |
 | `observed` | number | **yes** | `minimum`: 0 |
 | `limit` | number | **yes** | `exclusiveMinimum`: 0 |
+| `unit` | MassUnit | **yes** | — |
 | `headroom_pct` | number | **yes** | `minimum`: 0 |
 
 ### Error conditions

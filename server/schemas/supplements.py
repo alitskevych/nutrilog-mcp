@@ -316,8 +316,16 @@ class WithinLimit(StrictModel):
     """
 
     nutrient: Annotated[Nutrient, Field(description="Nutrient that was evaluated against a limit.")]
-    observed: Annotated[float, Field(ge=0, description="Observed total, in the basis the limit is expressed in.")]
-    limit: Annotated[float, Field(gt=0, description="Published limit for this profile.")]
+    basis: Annotated[
+        Basis,
+        Field(description="Accumulator both `observed` and `limit` are expressed in — folic acid rather than DFE, preformed retinol rather than RAE. Present for the same reason it is on a violation: the caller derives a planner ceiling from `limit - observed`, and a headroom carried in the wrong basis is a ceiling against the wrong number."),
+    ]
+    observed: Annotated[float, Field(ge=0, description="Observed total in `unit`, in `basis`.")]
+    limit: Annotated[float, Field(gt=0, description="Published limit for this profile, in `unit`, in `basis`.")]
+    unit: Annotated[
+        MassUnit,
+        Field(description="Unit both `observed` and `limit` are expressed in. Folate and selenium limits are published in micrograms and zinc's in milligrams, so a caller that assumed one unit for all of them would be wrong by a factor of a thousand on two nutrients out of three."),
+    ]
     headroom_pct: Annotated[
         float,
         Field(ge=0, description="Percent of the limit still unused: 100 x (limit - observed) / limit. Never negative here; a negative headroom is a violation, not a within-limits row."),

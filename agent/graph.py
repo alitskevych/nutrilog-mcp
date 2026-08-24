@@ -222,41 +222,69 @@ def _worth_planning(energy: dict) -> bool:
 
 
 def _nutrient_ceilings(supplements: dict) -> list[dict]:
-    """Headroom from `within_limits`, which is what makes a planner constraint computable.
+    """Headroom from `within_limits`, carried in the unit and basis the limit was written in.
 
     Derived rather than typed: the ceiling is `limit − observed` from the supplement check,
-    so the planner's constraint traces to a published limit instead of to a literal.
+    so it traces to a published limit instead of to a literal.
+
+    The unit and basis are read, not assumed. They used to default to `mg` and `as_nutrient`
+    because `within_limits[]` published neither, which sent folate's 200 mcg of headroom as
+    200 **mg** and selenium's 288 mcg as 288 mg — a thousandfold overstatement on two
+    nutrients out of three, in the exact place this project's own central lesson says not to
+    guess. The fix was to publish both on the row rather than to guess better here.
     """
     ceilings = []
     for limit in supplements.get("within_limits") or []:
         headroom = limit.get("limit", 0) - limit.get("observed", 0)
         if headroom <= 0:
             continue
+        if not limit.get("unit") or not limit.get("basis"):
+            continue  # a headroom whose unit is unknown is not a ceiling, it is a number
         ceilings.append(
             {
                 "nutrient": limit["nutrient"],
-                "basis": "as_nutrient",
+                "basis": limit["basis"],
                 "headroom_amount": round(headroom, 3),
-                "unit": limit.get("unit") or "mg",
+                "unit": limit["unit"],
             }
         )
     return ceilings
 
 
-def build_graph(call: ToolCaller, model: Model, pantry: list[dict]):
-    """Compile the flow. `call` and `model` are injected so tests can drive both."""
+def build_graph(
+    call: ToolCaller,
+    model: Model,
+    pantry: list[dict],
+    confirmations: list[dict] | None = None,
+):
+    """Compile the flow. `call` and `model` are injected so tests can drive both.
+
+    `confirmations` seeds the first resolve pass with aliases the *user* has decided, which
+    is the half of the resolution loop the model is not allowed to do: when nine almond
+    variants score within 0.02 of each other, the right answer is to ask, and the answer to
+    the asking has to come from somewhere. Without an entry point for it the ledger could
+    only ever be written by the model overruling its own ambiguity.
+    """
+
+    seeded = list(confirmations or [])
 
     async def resolve(state: RunState) -> RunState:
-        resolved = await call(
-            NODE_TOOLS["resolve"],
-            {"entries": state["entries"], "sources": ["office_catalog", "usda_local"]},
-        )
+        arguments = {"entries": state["entries"], "sources": ["office_catalog", "usda_local"]}
+        if seeded:
+            # `persist` needs a date, and a confirmed alias is worth keeping: that is the
+            # whole point of confirming it. The date is the day being run, so nothing here
+            # knows a demo date.
+            arguments["confirmations"] = seeded
+            arguments["persist"] = True
+            arguments["ledger_date"] = state["date"]
+        resolved = await call(NODE_TOOLS["resolve"], arguments)
         return {
             "resolved": resolved,
             "resolve_passes": state.get("resolve_passes", 0) + 1,
             "trace": [
                 f"resolve pass {state.get('resolve_passes', 0) + 1}: "
                 f"{len(resolved['entries'])} resolved, {len(resolved['unresolved'])} unresolved"
+                + (f", {len(seeded)} confirmed alias(es) applied" if seeded else "")
             ],
         }
 

@@ -600,8 +600,10 @@ def _evaluate_limits(
             within.append(
                 WithinLimit(
                     nutrient=Nutrient(nutrient),
+                    basis=Basis(basis),
                     observed=round(observed, 4),
                     limit=limit.value,
+                    unit=MassUnit(unit),
                     headroom_pct=round((limit.value - observed) / limit.value * 100, 1),
                 )
             )

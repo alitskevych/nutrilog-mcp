@@ -111,10 +111,11 @@ class FakeCaller:
         return [name for name, _ in self.calls]
 
 
-def _run(responses: dict, entries: list[dict], *, model=None, inputs: dict | None = None):
+def _run(responses: dict, entries: list[dict], *, model=None, inputs: dict | None = None,
+         confirmations: list[dict] | None = None):
     caller = FakeCaller(responses)
     stub = model or StubModel()
-    graph = build_graph(caller, stub, PANTRY)
+    graph = build_graph(caller, stub, PANTRY, confirmations)
     state = asyncio.run(graph.ainvoke({
         "date": "2026-01-01",
         "inputs": inputs if inputs is not None else {"profile": PROFILE, "supplement_stack": []},
@@ -336,13 +337,40 @@ def test_food_micronutrients_reach_the_supplement_check_with_their_basis() -> No
 def test_nutrient_ceilings_are_derived_from_measured_headroom() -> None:
     ceilings = _nutrient_ceilings({
         "within_limits": [
-            {"nutrient": "magnesium", "observed": 300.0, "limit": 350.0, "unit": "mg", "headroom_pct": 14},
-            {"nutrient": "zinc", "observed": 40.0, "limit": 40.0, "unit": "mg", "headroom_pct": 0},
+            {"nutrient": "magnesium", "basis": "as_nutrient", "observed": 300.0,
+             "limit": 350.0, "unit": "mg", "headroom_pct": 14},
+            {"nutrient": "zinc", "basis": "as_nutrient", "observed": 40.0,
+             "limit": 40.0, "unit": "mg", "headroom_pct": 0},
         ]
     })
     assert len(ceilings) == 1, "a nutrient with no headroom is not a ceiling to plan under"
     assert ceilings[0] == {"nutrient": "magnesium", "basis": "as_nutrient",
                           "headroom_amount": 50.0, "unit": "mg"}
+
+
+def test_a_ceiling_carries_the_unit_and_basis_the_limit_was_written_in() -> None:
+    """The thousandfold bug, asserted so it cannot come back.
+
+    `within_limits[]` published neither unit nor basis, so the agent defaulted to mg and
+    as_nutrient. Folate's limit is 1000 **mcg** written in **folic acid**, so 200 mcg of
+    headroom went to the planner as 200 mg — in the one project whose central lesson is that
+    the unit a limit is written in is not the unit a tracker sums.
+    """
+    ceilings = _nutrient_ceilings({
+        "within_limits": [
+            {"nutrient": "folate", "basis": "folic_acid", "observed": 800.0,
+             "limit": 1000.0, "unit": "mcg", "headroom_pct": 20},
+        ]
+    })
+    assert ceilings == [{"nutrient": "folate", "basis": "folic_acid",
+                        "headroom_amount": 200.0, "unit": "mcg"}]
+
+
+def test_a_headroom_without_a_unit_is_not_published_as_a_ceiling() -> None:
+    """An older server, or a hand-built payload: a number with no unit is not a ceiling."""
+    assert _nutrient_ceilings({
+        "within_limits": [{"nutrient": "iron", "observed": 35.0, "limit": 45.0, "headroom_pct": 22}]
+    }) == []
 
 
 # ─── the arithmetic the graph does itself ────────────────────────────────────
@@ -399,3 +427,55 @@ def test_the_verdict_renders_only_what_the_tools_returned() -> None:
 
 def test_an_empty_day_says_so_rather_than_returning_nothing() -> None:
     assert "Нічого не залоговано" in StubModel().render_verdict({"date": "2026-01-01"})
+
+
+# ─── the user's half of the resolution loop ──────────────────────────────────
+
+
+def test_a_confirmed_alias_is_seeded_into_the_first_pass_and_persisted() -> None:
+    """Without an entry point for a confirmation the ledger could never be written.
+
+    The model is deliberately not allowed to break a tie between candidates that score within
+    a hair of each other — StubModel gives up, and that is the correct answer. So the only way
+    an alias ever reaches the store is a person deciding, which needs a way in.
+    """
+    _, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 2000, 150)]),
+         "evaluate_daily_energy_model": _energy(-316, -3.3)},
+        [{"raw_text": "мигдаль жменя"}],
+        confirmations=[{"raw_text": "мигдаль жменя", "resolved_id": "usda:170567"}],
+    )
+    sent = dict(caller.calls)["resolve_food_entries"]
+    assert sent["confirmations"] == [{"raw_text": "мигдаль жменя", "resolved_id": "usda:170567"}]
+    assert sent["persist"] is True, "a confirmation nobody keeps is a confirmation wasted"
+    assert sent["ledger_date"] == "2026-01-01", "the day being run, not a date the graph knows"
+
+
+def test_without_a_confirmation_nothing_is_persisted() -> None:
+    """The store ships empty and stays empty until somebody decides something."""
+    _, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 2000, 150)]),
+         "evaluate_daily_energy_model": _energy(-316, -3.3)},
+        [{"raw_text": "порція"}],
+    )
+    sent = dict(caller.calls)["resolve_food_entries"]
+    assert "confirmations" not in sent
+    assert "persist" not in sent
+
+
+def test_confirmation_pairs_split_on_the_last_equals_sign() -> None:
+    """A journal phrase can contain '='; a resolved id cannot."""
+    from agent.__main__ import _confirmations
+
+    assert _confirmations(["мигдаль жменя=usda:170567"]) == [
+        {"raw_text": "мигдаль жменя", "resolved_id": "usda:170567"}
+    ]
+    assert _confirmations(["a=b=office:0142"])[0]["raw_text"] == "a=b"
+
+    for bad in ("no-equals-sign", "=usda:1", "phrase="):
+        try:
+            _confirmations([bad])
+        except SystemExit as exit_:
+            assert "--confirm expects RAW=ID" in str(exit_)
+        else:
+            raise AssertionError(f"{bad!r} should not parse")

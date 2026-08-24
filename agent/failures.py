@@ -136,9 +136,14 @@ TAXONOMY: tuple[FailureSpec, ...] = (
     FailureSpec(
         FailureClass.INFERENCE_UNAVAILABLE,
         exit_code=30,
-        summary="the model provider is unconfigured or unreachable",
-        remediation="set OPENROUTER_API_KEY and LLM_MODEL in .env, then re-run make doctor",
-        how_to_provoke="leave the placeholder values in .env",
+        summary="the model provider did not answer",
+        remediation=(
+            "check OPENROUTER_API_KEY, LLM_MODEL and OPENROUTER_BASE_URL, then re-run "
+            "make doctor, which probes the provider without spending a completion. Leaving "
+            "both key and model at `replace-me` is also a valid configuration: the graph "
+            "then runs on the deterministic stub and never reaches this failure."
+        ),
+        how_to_provoke="point OPENROUTER_BASE_URL at a port nothing is listening on",
         signatures=("openrouter", "still placeholder"),
     ),
 )
@@ -193,17 +198,27 @@ def describe(error: BaseException) -> str:
 
 
 def classify(error: BaseException, *, hint: str = "") -> FailureSpec:
-    """Match an exception tree against the taxonomy.
+    """Match an exception tree against the taxonomy, hint first.
 
-    `hint` lets a caller add context the exception itself lacks — a 404 body, for instance,
-    often says nothing about what was missing.
+    `hint` lets a caller add context the exception itself lacks — a 404 body says nothing
+    about what was missing, and a refused TCP connection says nothing about *which* server
+    refused it.
+
+    That second one is why the hint is matched first rather than merged into one haystack.
+    "Connection refused" is a signature of `OBSIDIAN_UNREACHABLE` and it is also exactly what
+    a stopped custom server produces, so with one flat pass the first matching class won and
+    "start Obsidian" was the advice printed when the thing to start was `make server`. A
+    signature found in the caller's own description of what it was dialling outranks the same
+    signature found in a transport error, because the caller is the one that knows.
     """
-    haystack = " ".join(
-        [hint] + [f"{type(leaf).__name__}: {leaf}" for leaf in leaves(error)]
-    ).lower()
-    for spec in TAXONOMY:
-        if any(signature in haystack for signature in spec.signatures):
-            return spec
+    text = " ".join(f"{type(leaf).__name__}: {leaf}" for leaf in leaves(error)).lower()
+    hint = hint.lower()
+    for haystack in (hint, f"{hint} {text}"):
+        if not haystack.strip():
+            continue
+        for spec in TAXONOMY:
+            if any(signature in haystack for signature in spec.signatures):
+                return spec
     if any(isinstance(leaf, ssl.SSLError) for leaf in leaves(error)):
         return _BY_CODE[FailureClass.OBSIDIAN_TLS_UNTRUSTED]
     return UNCLASSIFIED

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-08-24T15:16:36+00:00",
+    "generated_at": "2026-08-24T17:57:21+00:00",
     "endpoint": "http://127.0.0.1:8931/mcp",
     "revision": "2026-07-28",
     "revision_via": "server/discover",
@@ -805,17 +805,25 @@
                 "$ref": "#/$defs/Nutrient",
                 "description": "Nutrient that was evaluated against a limit."
               },
+              "basis": {
+                "$ref": "#/$defs/Basis",
+                "description": "Accumulator both `observed` and `limit` are expressed in — folic acid rather than DFE, preformed retinol rather than RAE. Present for the same reason it is on a violation: the caller derives a planner ceiling from `limit - observed`, and a headroom carried in the wrong basis is a ceiling against the wrong number."
+              },
               "observed": {
-                "description": "Observed total, in the basis the limit is expressed in.",
+                "description": "Observed total in `unit`, in `basis`.",
                 "minimum": 0,
                 "title": "Observed",
                 "type": "number"
               },
               "limit": {
-                "description": "Published limit for this profile.",
+                "description": "Published limit for this profile, in `unit`, in `basis`.",
                 "exclusiveMinimum": 0,
                 "title": "Limit",
                 "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/MassUnit",
+                "description": "Unit both `observed` and `limit` are expressed in. Folate and selenium limits are published in micrograms and zinc's in milligrams, so a caller that assumed one unit for all of them would be wrong by a factor of a thousand on two nutrients out of three."
               },
               "headroom_pct": {
                 "description": "Percent of the limit still unused: 100 x (limit - observed) / limit. Never negative here; a negative headroom is a violation, not a within-limits row.",
@@ -826,8 +834,10 @@
             },
             "required": [
               "nutrient",
+              "basis",
               "observed",
               "limit",
+              "unit",
               "headroom_pct"
             ],
             "title": "WithinLimit",

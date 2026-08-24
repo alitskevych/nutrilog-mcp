@@ -300,15 +300,36 @@ class OpenRouterModel:
             max_retries=2,
         )
 
+    def _invoke(self, system: str, human: str) -> str:
+        """One provider round trip, with its failures typed rather than left as transport noise.
+
+        Without this the provider's failures were indistinguishable from everything else that
+        can go wrong mid-graph: a refused connection to OpenRouter is the same
+        `ConnectError` a stopped MCP server produces, so it was classified as an unreachable
+        server and the advice printed was to start one that was already running.
+        `INFERENCE_UNAVAILABLE` and its exit code existed and could not be reached.
+
+        Raising the class here rather than pattern-matching a URL later is the difference
+        between knowing and guessing: this is the only code in the project that talks to the
+        provider, so it is the only place that can say so without inference.
+        """
+        from agent.failures import AgentAborted, FailureClass, describe, spec_for
+
+        try:
+            return str(self._chat().invoke([("system", system), ("human", human)]).content)
+        except BaseException as error:  # noqa: BLE001 — re-raised, typed, immediately
+            raise AgentAborted(
+                spec_for(FailureClass.INFERENCE_UNAVAILABLE),
+                f"{self.base_url} ({self.model}): {describe(error)}",
+            ) from error
+
     def interpret(self, raw_text: str, reason: str, candidates: list[dict]) -> Correction:
         import json
 
         prompt = json.dumps(
             {"line": raw_text, "reason": reason, "candidates": candidates}, ensure_ascii=False
         )
-        reply = self._chat().invoke(
-            [("system", SYSTEM_INTERPRET), ("human", prompt)]
-        ).content
+        reply = self._invoke(SYSTEM_INTERPRET, prompt)
         try:
             payload = json.loads(str(reply).strip().removeprefix("```json").removesuffix("```"))
         except json.JSONDecodeError:
@@ -326,9 +347,7 @@ class OpenRouterModel:
     def render_verdict(self, facts: dict) -> str:
         import json
 
-        reply = self._chat().invoke(
-            [("system", SYSTEM_VERDICT), ("human", json.dumps(facts, ensure_ascii=False, default=str))]
-        ).content
+        reply = self._invoke(SYSTEM_VERDICT, json.dumps(facts, ensure_ascii=False, default=str))
         return str(reply).strip() + "\n"
 
 

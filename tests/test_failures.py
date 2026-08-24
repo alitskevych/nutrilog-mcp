@@ -142,3 +142,64 @@ def test_every_spec_documents_how_to_provoke_it() -> None:
     for spec in TAXONOMY:
         assert spec.how_to_provoke
         assert spec.remediation
+
+
+# ─── the three exit codes that were declared and unreachable ─────────────────
+
+
+def test_a_refused_custom_server_is_not_reported_as_a_missing_obsidian() -> None:
+    """The same transport error, two servers, two completely different fixes.
+
+    "Connection refused" is a signature of OBSIDIAN_UNREACHABLE, and it is exactly what a
+    stopped `make server` produces — so with one flat pass the first matching class won and
+    the advice printed was "open Obsidian" when the thing to start was the custom server.
+    Exit 20 was declared in the table and unreachable in practice.
+    """
+    refused = _grouped(ConnectionRefusedError(61, "Connect call failed ('127.0.0.1', 8931)"))
+
+    with_hint = classify(refused, hint="http://127.0.0.1:8931/mcp")
+    assert with_hint.code is FailureClass.NUTRILOG_UNREACHABLE
+    assert with_hint.exit_code == 20
+    assert "make server" in with_hint.remediation
+
+    obsidian = _grouped(ConnectionRefusedError(61, "Connect call failed ('127.0.0.1', 27124)"))
+    assert classify(obsidian, hint="https://127.0.0.1:27124/mcp/").code is (
+        FailureClass.OBSIDIAN_UNREACHABLE
+    )
+
+
+def test_the_hint_outranks_the_transport_message() -> None:
+    """The caller knows which connection it was dialling; the exception does not."""
+    generic = _grouped(ConnectionRefusedError(61, "connection refused"))
+    assert classify(generic).code is FailureClass.OBSIDIAN_UNREACHABLE, "no hint, first match"
+    assert classify(generic, hint="http://127.0.0.1:8931/mcp").code is (
+        FailureClass.NUTRILOG_UNREACHABLE
+    )
+
+
+def test_the_provider_raises_its_own_class_rather_than_being_pattern_matched() -> None:
+    """A provider that will not answer produces the same ConnectError as everything else.
+
+    Guessing at it from a URL in the message could not work — the whole hint would carry both
+    the server URL and the provider URL, and whichever class sorted first would win. The only
+    code that talks to the provider names the failure itself.
+    """
+    import agent.model as model_module
+
+    provider = model_module.OpenRouterModel(
+        model="m", api_key="k", base_url="http://127.0.0.1:9/v1"
+    )
+
+    class _Boom:
+        def invoke(self, _messages):  # noqa: ANN001
+            raise ConnectionRefusedError(61, "Connection refused")
+
+    provider._chat = lambda: _Boom()  # noqa: SLF001
+    try:
+        provider.render_verdict({"date": "2026-01-01"})
+    except AgentAborted as aborted:
+        assert aborted.spec.code is FailureClass.INFERENCE_UNAVAILABLE
+        assert aborted.spec.exit_code == 30
+        assert "http://127.0.0.1:9/v1" in aborted.detail, "the endpoint that failed, named"
+    else:
+        raise AssertionError("a provider that refuses the connection must abort the run")

@@ -145,3 +145,29 @@ def test_dry_run_reports_no_change_when_the_verdict_is_identical() -> None:
     plan = WritePlan("daily/x.md", ["d", VERDICT_HEADING], "v", "same\n", "same\n")
     assert plan.unchanged is True
     assert "(no change)" in plan.diff()
+
+
+def test_a_write_refusal_reaches_the_caller_through_the_task_group() -> None:
+    """Exit 14 was declared in the table and unreachable, and the reason was a wrapper.
+
+    `plan_write` raises inside `async with open_session(...)`, so anyio delivers a
+    BaseExceptionGroup and a bare `except VerdictWriteRefused` never matched. The generic
+    handler took it, `classify()` had no signature for a refusal, and the run exited 1 as
+    UNCLASSIFIED — the one row in the exit-code table that is not a FailureClass, silently
+    reachable only in theory. The read path already unpicked groups this way; the write path
+    did not.
+    """
+    from agent.failures import leaves
+    from agent.run import render_write_refusal
+
+    refusal = VerdictWriteRefused("pantry.md has no 'Вердикт' heading")
+    wrapped = BaseExceptionGroup("unhandled errors in a TaskGroup", [refusal])
+
+    assert not isinstance(wrapped, VerdictWriteRefused), "this is why the bare except missed"
+    found = next((leaf for leaf in leaves(wrapped) if isinstance(leaf, VerdictWriteRefused)), None)
+    assert found is refusal
+
+    rendered = render_write_refusal(str(found))
+    assert "exit 14" in rendered
+    assert "no verdict was written to any note" in rendered
+    assert "Вердикт" in rendered

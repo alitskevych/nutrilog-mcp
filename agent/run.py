@@ -16,11 +16,43 @@ import sys
 from dataclasses import dataclass
 
 from agent.connections import HttpTrace, nutrilog_spec, obsidian_spec, open_session
-from agent.failures import AgentAborted, classify, describe, leaves, render as render_failure
+from agent.failures import (
+    AgentAborted,
+    FailureClass,
+    classify,
+    describe,
+    leaves,
+    render as render_failure,
+)
 from agent.graph import ToolCaller, build_graph
 from agent.model import Model, from_env
 from agent.read_day import read_day
 from agent.verdict_writer import VerdictWriteRefused, plan_write
+
+
+def render_write_refusal(detail: str) -> str:
+    """The write refusal, in the same shape as every other typed failure.
+
+    It is not a `FailureClass`: the taxonomy describes a connection or a tool saying no, and
+    this is the agent declining to write — the one place the agent itself refuses. Same
+    shape, because a reader should not have to learn a second format for the same news, and
+    the last line is the one that matters here too.
+    """
+    return "\n".join([
+        "FAILED  VERDICT_WRITE_REFUSED  (exit 14)",
+        "  what   the agent refused to write the verdict",
+        "  when   writing the verdict",
+        f"  cause  {detail}",
+        "  fix    the note needs a `Вердикт` heading, and must not change between the read "
+        "and the write. Both refusals are deliberate: the agent writes into that one section "
+        "or not at all.",
+        "  state  the run was aborted; no verdict was written to any note",
+    ])
+
+
+# How much of each raw payload `--verbose` prints. Large enough that the interesting blocks
+# arrive whole, and when it does cut, it says so — see the note at the call site.
+VERBOSE_CHARS = 4000
 
 
 @dataclass
@@ -87,6 +119,7 @@ async def run_day(
     profile_note: str = "profile.md",
     apply_write: bool = True,
     verbose: bool = False,
+    confirmations: list[dict] | None = None,
 ) -> RunOutcome:
     """Read, decide, write. Returns the exit code the CLI should use."""
     model = model or from_env(env)
@@ -108,7 +141,9 @@ async def run_day(
 
     try:
         async with open_session(nutrilog_spec(env)) as (server, _):
-            graph = build_graph(ToolCaller(server), model, _pantry_candidates(inputs))
+            graph = build_graph(
+                ToolCaller(server), model, _pantry_candidates(inputs), confirmations
+            )
             state = await graph.ainvoke(
                 {
                     "date": date,
@@ -126,22 +161,49 @@ async def run_day(
         # A tool refusing mid-graph is still a refusal, and it has to arrive typed. The
         # custom server's own error codes travel in the message, so they are surfaced rather
         # than reclassified: `PROFILE_INCOMPLETE` is more useful than "the server failed".
-        detail = describe(error)
-        spec = classify(error)
+        #
+        # The hint names the two things that can be unreachable in this stage. Without it a
+        # refused connection to the custom server was classified as "Obsidian is not running"
+        # — the same transport error, the wrong advice — and a provider that would not answer
+        # was classified as neither.
+        # The provider raises its own class, so it arrives already typed and is not guessed
+        # at from a transport message; everything else in this stage is the custom server.
+        aborted = next((leaf for leaf in leaves(error) if isinstance(leaf, AgentAborted)), None)
+        detail = aborted.detail if aborted else describe(error)
+        spec = aborted.spec if aborted else classify(error, hint=nutrilog_spec(env).url)
         print(render_failure(spec, detail, stage=f"running the flow for {date}"))
-        print("  note   no verdict was written; the tool that refused is named above")
+        if spec.code is FailureClass.NUTRILOG_TOOL_REFUSED:
+            print("  note   the tool that refused is named above, with its own code")
         return RunOutcome(spec.exit_code)
 
     for line in state.get("trace") or []:
         print(f"  {line}")
     if verbose:
+        import json
+
         print("\nraw tool output:")
+        # `unresolved` first, and never truncated. It is the most interesting thing in the
+        # payload — the candidates the resolver refused to choose between are the evidence
+        # that the ambiguity is real — and it sorts last in the JSON, so a blanket cut at
+        # 1400 characters removed exactly the part worth showing. Silent truncation is the
+        # worse half of that: output that stops mid-object without saying so reads as data
+        # that ends there.
+        unresolved = (state.get("resolved") or {}).get("unresolved")
+        if unresolved:
+            print("\n--- resolved.unresolved ---")
+            print(json.dumps(unresolved, indent=2, ensure_ascii=False))
         for key in ("resolved", "energy", "supplements", "plan"):
             if state.get(key):
-                import json
-
+                body = json.dumps(state[key], indent=2, ensure_ascii=False)
                 print(f"\n--- {key} ---")
-                print(json.dumps(state[key], indent=2, ensure_ascii=False)[:1400])
+                if len(body) <= VERBOSE_CHARS:
+                    print(body)
+                else:
+                    print(body[:VERBOSE_CHARS])
+                    print(
+                        f"    … truncated at {VERBOSE_CHARS} of {len(body)} characters; "
+                        "raise VERBOSE_CHARS in agent/run.py to see the rest"
+                    )
 
     verdict = state.get("verdict") or ""
     print(f"\nverdict ({len(verdict.splitlines())} lines):\n{verdict}")
@@ -156,11 +218,20 @@ async def run_day(
             from agent.verdict_writer import apply_write as write_verdict
 
             print(await write_verdict(obsidian, plan))
-    except VerdictWriteRefused as refused:
-        print(f"\nwrite refused: {refused}", file=sys.stderr)
-        return RunOutcome(14, verdict, tuple(state.get("trace") or ()))
     except BaseException as error:  # noqa: BLE001
-        spec = classify(error)
+        # The refusal has to be dug out of the group anyio wraps it in. A bare
+        # `except VerdictWriteRefused` never matched: the raise happens inside
+        # `async with open_session(...)`, so what arrives is a BaseExceptionGroup, the
+        # generic handler took it, and the one exit code in the table that is not a
+        # FailureClass was unreachable. The read path already unpicks groups this way; the
+        # write path did not.
+        refused = next(
+            (leaf for leaf in leaves(error) if isinstance(leaf, VerdictWriteRefused)), None
+        )
+        if refused is not None:
+            print(render_write_refusal(str(refused)), file=sys.stderr)
+            return RunOutcome(14, verdict, tuple(state.get("trace") or ()))
+        spec = classify(error, hint=obsidian_spec(env).url)
         print(render_failure(spec, describe(error), stage="writing the verdict"))
         return RunOutcome(spec.exit_code, verdict, tuple(state.get("trace") or ()))
 

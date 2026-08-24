@@ -59,6 +59,16 @@ def main(argv: list[str] | None = None) -> int:
         "--verbose", action="store_true", help="also print the raw tool output for each stage"
     )
     parser.add_argument(
+        "--confirm",
+        action="append",
+        metavar="RAW=ID",
+        default=[],
+        help="confirm an ambiguous entry, e.g. --confirm 'мигдаль жменя=usda:170567'. Repeatable. "
+        "Seeds the first resolve pass and persists the alias, so the next run resolves that "
+        "phrase at confidence 1.0 without asking. This is the user's half of the resolution "
+        "loop: where candidates score within a hair of each other the model declines to choose",
+    )
+    parser.add_argument(
         "--profile-note",
         default="profile.md",
         help="which profile note to read; profile-incomplete.md forces PROFILE_INCOMPLETE without editing a note mid-take",
@@ -118,6 +128,23 @@ def _read_only(args) -> int:
     return _asyncio.run(gather())
 
 
+def _confirmations(pairs: list[str]) -> list[dict]:
+    """`RAW=ID` on the command line into the shape the tool's `confirmations` takes.
+
+    Split on the LAST `=`: a resolved id never contains one, and a journal phrase might.
+    """
+    out = []
+    for pair in pairs:
+        raw, sep, resolved = pair.rpartition("=")
+        if not sep or not raw.strip() or not resolved.strip():
+            raise SystemExit(
+                f"--confirm expects RAW=ID, got {pair!r}. Example: "
+                "--confirm 'мигдаль жменя=usda:170567'"
+            )
+        out.append({"raw_text": raw.strip(), "resolved_id": resolved.strip()})
+    return out
+
+
 def _run(args) -> int:
     """A full agent run: read the vault, walk the graph, write the verdict back."""
     import asyncio as _asyncio
@@ -131,6 +158,7 @@ def _run(args) -> int:
             profile_note=args.profile_note,
             apply_write=not args.dry_run,
             verbose=args.verbose,
+            confirmations=_confirmations(args.confirm),
         )
     )
     return outcome.exit_code
