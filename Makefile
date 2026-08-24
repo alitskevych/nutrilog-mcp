@@ -1,5 +1,5 @@
 # Two separate start commands, on purpose — see README.
-.PHONY: server agent doctor list-tools reset-state demo gen-docs record-fixtures test
+.PHONY: server agent doctor list-tools reset-state demo gen-docs record-fixtures test data data-refetch whoop-verify
 
 server:                       ## terminal 1: the custom MCP server, listening before the agent exists
 	uv run python -m server
@@ -21,6 +21,7 @@ data:                         ## rebuild every derived dataset from its primary 
 	uv run --group scrape python data/usda_sr_legacy/build_subset.py
 	uv run python data/build_portion_table.py
 	uv run python data/validate_catalog.py
+	uv run python data/whoop/generate_synthetic.py
 	uv run python data/validate_supplement_stack.py
 
 data-refetch:                 ## same, but re-download from NCBI and USDA first
@@ -28,6 +29,10 @@ data-refetch:                 ## same, but re-download from NCBI and USDA first
 	uv run --group scrape python data/usda_sr_legacy/build_subset.py --refetch
 	uv run python data/build_portion_table.py
 	uv run python data/validate_catalog.py
+	uv run python data/whoop/generate_synthetic.py
 	uv run python data/validate_supplement_stack.py
+
+whoop-verify:                 ## diff a fresh real export against the committed schema manifest
+	uv run python data/whoop/capture_schema.py --verify --from $(EXPORT)
 
 # reset-state / demo / gen-docs / record-fixtures land with T32, T14 and T29.
