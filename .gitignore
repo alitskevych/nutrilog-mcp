@@ -28,3 +28,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 .DS_Store
+
+# working artifact of the docs pipeline, regenerated from docs/SPEC.html
+.spec-extract.txt
