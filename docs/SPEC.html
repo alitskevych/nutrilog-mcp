@@ -1056,7 +1056,9 @@ nutrilog-mcp/
 │   │   ├── usda.py  whoop.py  catalog.py  dri.py
 │   └── ledger.py                  SQLite: aliases, day_entries
 ├── agent/
-│   ├── __main__.py                run · --list-tools · --live · --assume-no
+│   ├── __main__.py                run · --doctor/--list-tools · --profile-note · --assume-no
+│   ├── connections.py             клієнти обох конекцій; negotiate_auto, не initialize
+│   ├── doctor.py                  діагностика: конекції + провайдер інференсу
 │   ├── mcp_config.json            ${OBSIDIAN_API_KEY} — інтерполяція, не літерал
 │   └── prompts/
 ├── data/
@@ -1204,7 +1206,7 @@ nutrilog-mcp/
 
   <ul class="check">
     <li><span class="box"></span><div><span class="t">крок 0 · до запису</span><code>make reset-state</code> — аліаси, ledger, три нотатки з pristine-копії. Панель налаштувань плагіна поза камерою.</div></li>
-    <li><span class="box"></span><div><span class="t">0:00–2:00 · старт і архітектура — пункти демо 1, 2, 7</span>Термінал 1: <code>uvicorn</code> піднімає власний сервер, показати, що він <em>уже слухає</em>. Термінал 2: <code>agent --list-tools</code> друкує обидві конекції, транспорт, ендпоінт, статус і по імені кожного туліса з однорядковим описом. <strong>Один скріншот закриває три обов'язкові пункти.</strong> Схема меж на 20 секунд.</div></li>
+    <li><span class="box"></span><div><span class="t">0:00–2:00 · старт і архітектура — пункти демо 1, 2, 7</span>Термінал 1: <code>uvicorn</code> піднімає власний сервер, показати, що він <em>уже слухає</em>. Термінал 2: <code>agent --doctor</code> (він же <code>--list-tools</code> — обидві назви приймаються, бо в §07 і тут раніше стояли різні) друкує обидві конекції, транспорт, ендпоінт, <strong>узгоджену ревізію на кожну окремо</strong>, статус, і по імені кожного туліса з однорядковим описом та позначкою, чи оголошений <code>outputSchema</code>. Третім блоком — провайдер інференсу. <strong>Один скріншот закриває три обов'язкові пункти.</strong> Схема меж на 20 секунд.</div></li>
     <li><span class="box"></span><div><span class="t">2:00–4:30 · готовий сервер у флоу — пункти 3, 4, 5</span>Прогін читає daily note й <code>profile.md</code>. Простежити <strong>одне значення</strong>: <code>weight_kg: 78</code> з <code>profile.md</code> → аргумент <code>profile.weight_kg</code> → білковий поріг 1.8 × 78 = 140 г → <code>PROTEIN_FLOOR_BREACH</code> → рядок у вердикті. Сорок п'ять секунд, відрепетировано дослівно. Далі контракт Obsidian-туліса: назва, дослівний опис, аргументи, повернення, помилки, і side effect — <em>повна заміна нотатки</em> з запобіжником.</div></li>
     <li><span class="box"></span><div><span class="t">4:30–8:30 · власний сервер end-to-end — пункти 6, 8</span>Повний прогін брудного дня. Показати <code>--verbose</code> із сирими MCP-викликами. Глибоко розібрати <strong>один</strong> контракт: <code>check_supplement_stack</code>, і в ньому одне дизайн-рішення — <code>ul_scope</code> плюс <code>scope_blocked</code>: чому порівняння повнораціонного магнію з лімітом 350 мг флагувало б здоровий раціон, і чому tool радше відмовляється оцінити правило, ніж порівнює неспівставні тотали.</div></li>
     <li><span class="box"></span><div><span class="t">8:30–10:30 · фейл і фікстури — пункт 9</span><strong>Зіпсований <code>OBSIDIAN_API_KEY</code></strong> — одна клавіша, детермінований 401, не залежить від того, як швидко закриється Obsidian. Показати типізовану помилку в терміналі, <em>відсутність</em> часткового вердикту в нотатці, і відмінний код виходу. Наголос: «vault недосяжний» і «сьогодні нічого не залоговано» — це два різні результати, і в цьому весь сенс. Потім один живий OFF-лукап і той самий у replay — ідентичний парсинг.</div></li>
