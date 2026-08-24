@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "captured_at": "2026-08-24T13:26:02+00:00",
+    "endpoint": "https://127.0.0.1:27124/mcp/",
+    "negotiated_protocol_revision": "2025-11-25",
+    "negotiated_via": "initialize handshake (legacy)",
+    "server": "Obsidian plugin 'Local REST API with MCP'",
+    "redaction": "Authorization and any occurrence of the API key are replaced with <redacted>",
+    "tool": "vault_patch"
+  },
+  "exchange": {
+    "request": {
+      "http": {
+        "method": "POST",
+        "url": "https://127.0.0.1:27124/mcp/",
+        "headers": {
+          "host": "127.0.0.1:27124",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "user-agent": "python-httpx2/2.12.0",
+          "authorization": "<redacted>",
+          "accept": "application/json, text/event-stream",
+          "content-type": "application/json",
+          "mcp-session-id": "413f83fd-fc11-4deb-a8e2-1c5328d6e936",
+          "mcp-protocol-version": "2025-11-25",
+          "content-length": "343"
+        }
+      },
+      "jsonrpc": [
+        {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/call",
+          "params": {
+            "name": "vault_patch",
+            "arguments": {
+              "path": "_contract-capture-scratch.md",
+              "targetType": "heading",
+              "target": [
+                "Scratch",
+                "Вердикт"
+              ],
+              "operation": "replace",
+              "scope": "content",
+              "content": "- remaining 260 kcal\n- PROTEIN_FLOOR_BREACH: 1.09 g/kg against 1.8\n",
+              "ifMatch": "a9353d"
+            },
+            "_meta": {}
+          }
+        }
+      ]
+    },
+    "response": {
+      "http": {
+        "status": 200,
+        "content_type": "text/event-stream",
+        "headers": {
+          "x-powered-by": "Express",
+          "access-control-allow-origin": "*",
+          "cache-control": "no-cache, no-transform",
+          "connection": "keep-alive",
+          "content-type": "text/event-stream",
+          "mcp-session-id": "413f83fd-fc11-4deb-a8e2-1c5328d6e936",
+          "x-accel-buffering": "no",
+          "x-response-time": "1.395ms",
+          "date": "Mon, 24 Aug 2026 13:26:02 GMT",
+          "transfer-encoding": "chunked"
+        }
+      },
+      "jsonrpc": [
+        {
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\n  \"message\": \"OK\"\n}"
+              }
+            ]
+          },
+          "jsonrpc": "2.0",
+          "id": 7
+        }
+      ]
+    }
+  }
+}

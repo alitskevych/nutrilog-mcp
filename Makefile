@@ -1,5 +1,5 @@
 # Two separate start commands, on purpose — see README.
-.PHONY: server agent doctor list-tools reset-state demo gen-docs record-fixtures test data data-refetch whoop-verify
+.PHONY: server agent doctor list-tools read-day capture-obsidian reset-state demo gen-docs record-fixtures test data data-refetch whoop-verify
 
 server:                       ## terminal 1: the custom MCP server, listening before the agent exists
 	uv run python -m server
@@ -15,6 +15,9 @@ doctor:                       ## both MCP connections + inference provider, one 
 
 read-day:                     ## stage one: gather the day's inputs from the vault (DAY=YYYY-MM-DD)
 	uv run python -m agent --date $(DAY)
+
+capture-obsidian:             ## re-capture the Obsidian contract artifacts from the live connection
+	uv run python -m agent.capture_contract
 
 test:
 	uv run pytest -q
