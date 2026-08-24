@@ -45,16 +45,16 @@ def adult_male(table: dict) -> dict:
 
 # (nutrient, ul_value, unit, scope, basis) — every field read from the primary source.
 EXPECTED = [
-    ("magnesium", 350.0, "mg", "PHARMACOLOGICAL_ONLY", "magnesium"),
+    ("magnesium", 350.0, "mg", "PHARMACOLOGICAL_ONLY", "as_nutrient"),
     ("folate", 1000.0, "mcg", "SUPPLEMENT_AND_FORTIFIED", "folic_acid"),
     ("niacin", 35.0, "mg", "SUPPLEMENT_AND_FORTIFIED", "niacin"),
     ("vitamin_a", 3000.0, "mcg", "TOTAL", "preformed_retinol"),
-    ("vitamin_d", 100.0, "mcg", "TOTAL", "vitamin_d"),
-    ("zinc", 40.0, "mg", "TOTAL", "zinc"),
-    ("calcium", 2500.0, "mg", "TOTAL", "calcium"),
-    ("iron", 45.0, "mg", "TOTAL", "iron"),
-    ("copper", 10000.0, "mcg", "TOTAL", "copper"),
-    ("selenium", 400.0, "mcg", "TOTAL", "selenium"),
+    ("vitamin_d", 100.0, "mcg", "TOTAL", "as_nutrient"),
+    ("zinc", 40.0, "mg", "TOTAL", "as_nutrient"),
+    ("calcium", 2500.0, "mg", "TOTAL", "as_nutrient"),
+    ("iron", 45.0, "mg", "TOTAL", "as_nutrient"),
+    ("copper", 10000.0, "mcg", "TOTAL", "as_nutrient"),
+    ("selenium", 400.0, "mcg", "TOTAL", "as_nutrient"),
 ]
 
 

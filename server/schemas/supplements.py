@@ -22,6 +22,7 @@ from pydantic import Field, model_validator
 
 from server.schemas.common import (
     Basis,
+    Pool,
     DoseUnit,
     Endpoint,
     EvidenceTier,
@@ -214,6 +215,10 @@ class Accumulator(StrictModel):
     basis: Annotated[
         Basis,
         Field(description="Unit system this total is accumulated in. Derived bases (dfe, rae, ne) are reported but never compared to a UL."),
+    ]
+    pool: Annotated[
+        Pool,
+        Field(description="Which intakes were summed. A PHARMACOLOGICAL_ONLY or SUPPLEMENT_AND_FORTIFIED limit may only be compared against the supplemental pool; a TOTAL limit needs the total pool, which is why it blocks without a food contribution."),
     ]
     amount: Annotated[float, Field(ge=0, description="Total over the window in `unit`.")]
     unit: Annotated[MassUnit, Field(description="Unit `amount` is expressed in.")]

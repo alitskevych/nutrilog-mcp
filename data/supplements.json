@@ -1,0 +1,514 @@
+{
+  "catalog_version": "2026-08-24",
+  "meta": {
+    "what_this_is": "Label composition of supplement products, plus the interaction rules evaluated over a stack, plus the synthetic demo stack.",
+    "synthetic": "This stack is invented, not a real person's. That is not a compromise: a real personal stack would almost certainly fire one code, while this one exercises all six plus both empty-success markers in a single call. Synthetic gives a strictly better demonstration and discloses nothing.",
+    "vitamin_e_form_is_mandatory": "1 IU of natural (RRR-/d-) alpha-tocopherol is 0.67 mg; 1 IU of synthetic (all-rac-/dl-) is 0.45 mg. Two conversions, not one. An IU amount without a form yields UNIT_UNCONVERTIBLE.",
+    "elemental_vs_salt": "Amounts are elemental where the panel says elemental. Reading a salt weight as elemental understates magnesium roughly fivefold.",
+    "basis_is_on_every_row": "Each composition row carries the basis it accumulates in, so a folic-acid amount can never be compared against a DFE limit.",
+    "the_folate_trap": "Multivitamin 400 mcg + B-complex 400 mcg = 800 mcg folic acid against a 1000 mcg limit written in folic acid: within limits, 20% headroom. The same intake expressed in DFE is 800 x 1.7 = 1360 mcg, which a naive tracker would report as a 136% violation on the most ordinary stack there is. This is the clearest case for separate accumulators.",
+    "no_safety_language": "Upper intake levels are population reference values, blind to medication, pregnancy and comorbidity. Nothing here is described as safe.",
+    "product_count": 11,
+    "rule_count": 6,
+    "basis_and_pool_are_separate": "Each row carries both. `basis` is the unit system the amount is expressed in (folic_acid, not dfe); `pool` is which intakes were summed (supplemental, because this is a label). Conflating them skips the comparison on the most important row of the demo: magnesium's limit is written in plain elemental magnesium — an ordinary basis — while its scope restricts comparison to the supplemental pool. One field cannot say both."
+  },
+  "products": [
+    {
+      "product_id": "supp:mg_glycinate",
+      "label_name": "Magnesium Bisglycinate 200 mg",
+      "dosage_form": "capsule",
+      "serving_size": 2,
+      "label_composition": [
+        {
+          "nutrient": "magnesium",
+          "amount": 400,
+          "unit": "mg",
+          "chemical_form": "magnesium bisglycinate",
+          "basis": "as_nutrient",
+          "elemental": true,
+          "label_states_elemental": true,
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "Label states 400 mg elemental magnesium per 2 capsules, not 400 mg of the bisglycinate salt. Reading the salt weight as elemental would understate intake roughly fivefold."
+    },
+    {
+      "product_id": "supp:zinc_picolinate",
+      "label_name": "Zinc Picolinate 30 mg",
+      "dosage_form": "capsule",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "zinc",
+          "amount": 30,
+          "unit": "mg",
+          "chemical_form": "zinc picolinate",
+          "basis": "as_nutrient",
+          "elemental": true,
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "Contains no copper. That absence is the input to the Tier 1 zinc-copper rule, so it is recorded explicitly rather than inferred from a missing key."
+    },
+    {
+      "product_id": "supp:multivitamin",
+      "label_name": "Daily Multivitamin",
+      "dosage_form": "tablet",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "zinc",
+          "amount": 15,
+          "unit": "mg",
+          "chemical_form": "zinc oxide",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "vitamin_a",
+          "amount": 750,
+          "unit": "mcg",
+          "chemical_form": "retinyl acetate",
+          "basis": "preformed_retinol",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "vitamin_a",
+          "amount": 1800,
+          "unit": "mcg",
+          "chemical_form": "beta-carotene",
+          "basis": "carotenoid",
+          "note": "excluded from the vitamin A upper limit, which is written in preformed retinol only",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "folate",
+          "amount": 400,
+          "unit": "mcg",
+          "chemical_form": "folic acid",
+          "basis": "folic_acid",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "niacin",
+          "amount": 20,
+          "unit": "mg",
+          "chemical_form": "nicotinamide",
+          "basis": "niacin",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "vitamin_d",
+          "amount": 10,
+          "unit": "mcg",
+          "chemical_form": "cholecalciferol",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "vitamin_e",
+          "amount": 30,
+          "unit": "iu",
+          "chemical_form": "d-alpha-tocopherol",
+          "basis": "supplemental_alpha_tocopherol",
+          "form": "natural",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "selenium",
+          "amount": 55,
+          "unit": "mcg",
+          "chemical_form": "sodium selenite",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "vitamin_c",
+          "amount": 60,
+          "unit": "mg",
+          "chemical_form": "ascorbic acid",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "No copper on the panel. Cheap multivitamins routinely omit it, which is exactly how a zinc-copper imbalance is built without anyone choosing it."
+    },
+    {
+      "product_id": "supp:b_complex",
+      "label_name": "B-Complex 100",
+      "dosage_form": "capsule",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "folate",
+          "amount": 400,
+          "unit": "mcg",
+          "chemical_form": "folic acid",
+          "basis": "folic_acid",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "niacin",
+          "amount": 30,
+          "unit": "mg",
+          "chemical_form": "nicotinic acid",
+          "basis": "niacin",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "vitamin_b6",
+          "amount": 10,
+          "unit": "mg",
+          "chemical_form": "pyridoxine HCl",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "vitamin_b12",
+          "amount": 100,
+          "unit": "mcg",
+          "chemical_form": "cyanocobalamin",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "Overlaps the multivitamin on both folic acid and niacin. Taking a multi plus a B-complex is the most ordinary stack there is, and it is what pushes niacin over its limit."
+    },
+    {
+      "product_id": "supp:d3_2000",
+      "label_name": "Vitamin D3 2000 IU",
+      "dosage_form": "softgel",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "vitamin_d",
+          "amount": 2000,
+          "unit": "iu",
+          "chemical_form": "cholecalciferol",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "Declared in IU. 1 IU = 0.025 mcg, so this is 50 mcg. The conversion does not apply to calcidiol."
+    },
+    {
+      "product_id": "supp:omega3_1000",
+      "label_name": "Omega-3 Fish Oil 1000 mg",
+      "dosage_form": "softgel",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "epa_dha",
+          "amount": 330,
+          "unit": "mg",
+          "chemical_form": "EPA (eicosapentaenoic acid)",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        },
+        {
+          "nutrient": "epa_dha",
+          "amount": 220,
+          "unit": "mg",
+          "chemical_form": "DHA (docosahexaenoic acid)",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "No upper intake level exists for EPA/DHA in the DRIs at all, so this yields no_reference rather than a violation. EFSA offers an orientation value; the DRIs do not."
+    },
+    {
+      "product_id": "supp:vitamin_e_400_synthetic",
+      "label_name": "Vitamin E 400 IU (dl-alpha)",
+      "dosage_form": "softgel",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "vitamin_e",
+          "amount": 400,
+          "unit": "iu",
+          "chemical_form": "all-rac-alpha-tocopheryl acetate",
+          "basis": "supplemental_alpha_tocopherol",
+          "form": "synthetic",
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "400 IU synthetic = 180 mg. The same 400 IU of the natural form would be 268 mg. Two different conversions, so the form is mandatory on input, not optional."
+    },
+    {
+      "product_id": "supp:vitamin_e_400_natural",
+      "label_name": "Vitamin E 400 IU (d-alpha)",
+      "dosage_form": "softgel",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "vitamin_e",
+          "amount": 400,
+          "unit": "iu",
+          "chemical_form": "d-alpha-tocopherol",
+          "basis": "supplemental_alpha_tocopherol",
+          "form": "natural",
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "Catalogued as the contrast case for the IU conversion. Not part of the demo stack."
+    },
+    {
+      "product_id": "supp:iron_bisglycinate",
+      "label_name": "Iron Bisglycinate 25 mg",
+      "dosage_form": "capsule",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "iron",
+          "amount": 25,
+          "unit": "mg",
+          "chemical_form": "iron bisglycinate",
+          "basis": "as_nutrient",
+          "elemental": true,
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
+      "note": "A therapeutic-range dose. The calcium-iron rule is scoped to therapeutic iron only, so the dose is what makes that rule applicable rather than the mere presence of iron."
+    },
+    {
+      "product_id": "supp:calcium_citrate",
+      "label_name": "Calcium Citrate 500 mg",
+      "dosage_form": "tablet",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "calcium",
+          "amount": 500,
+          "unit": "mg",
+          "chemical_form": "calcium citrate",
+          "basis": "as_nutrient",
+          "elemental": true,
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel"
+    },
+    {
+      "product_id": "supp:vitamin_c_500",
+      "label_name": "Vitamin C 500 mg",
+      "dosage_form": "tablet",
+      "serving_size": 1,
+      "label_composition": [
+        {
+          "nutrient": "vitamin_c",
+          "amount": 500,
+          "unit": "mg",
+          "chemical_form": "ascorbic acid",
+          "basis": "as_nutrient",
+          "pool": "supplemental"
+        }
+      ],
+      "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel"
+    }
+  ],
+  "interaction_rules": [
+    {
+      "rule_id": "rule:zinc_copper",
+      "code": "ABSORPTION_CONFLICT",
+      "evidence_tier": 1,
+      "endpoint": "clinical_outcome",
+      "severity": "high",
+      "trigger": {
+        "nutrient": "zinc",
+        "basis": "total",
+        "threshold_amount": 40,
+        "threshold_unit": "mg",
+        "and_nutrient_absent_or_below": {
+          "nutrient": "copper",
+          "amount": 900,
+          "unit": "mcg"
+        }
+      },
+      "statement": "Sustained zinc without matching copper depresses copper status.",
+      "why_tier_1": "Effects appear from about 50 mg/day, and the zinc UL of 40 mg is itself derived from that copper-status evidence. This is the one interaction rule here that reaches a clinical outcome rather than stopping at absorption.",
+      "action": "act"
+    },
+    {
+      "rule_id": "rule:calcium_therapeutic_iron",
+      "code": "ABSORPTION_CONFLICT",
+      "evidence_tier": 2,
+      "endpoint": "single_meal_absorption",
+      "severity": "medium",
+      "trigger": {
+        "co_administered": [
+          "calcium",
+          "iron"
+        ],
+        "same_slot_minutes": 120,
+        "iron_dose_min_mg": 20,
+        "iron_must_be": "therapeutic"
+      },
+      "statement": "Calcium taken with a therapeutic iron dose reduces iron absorption from that dose.",
+      "why_tier_2": "A large single-meal absorption effect that does not demonstrably move ferritin. Worth a timing suggestion for someone actually on iron; not a status claim.",
+      "action": "timing_advice_if_on_iron"
+    },
+    {
+      "rule_id": "rule:polyphenols_iron",
+      "code": "ABSORPTION_CONFLICT",
+      "evidence_tier": 2,
+      "endpoint": "single_meal_absorption",
+      "severity": "medium",
+      "trigger": {
+        "co_administered": [
+          "iron"
+        ],
+        "with_food_containing": [
+          "tea",
+          "coffee"
+        ],
+        "same_slot_minutes": 60,
+        "iron_must_be": "therapeutic"
+      },
+      "statement": "Tea and coffee polyphenols reduce non-heme iron absorption from the same meal (roughly 60-70% for tea, 35-60% for coffee).",
+      "requires": "beverage timing from the food log — Whoop records only a yes/no caffeine flag per cycle, with no time, so this rule cannot be driven from the wearable export",
+      "action": "timing_advice_if_on_iron"
+    },
+    {
+      "rule_id": "rule:vitamin_c_iron",
+      "code": "ABSORPTION_SYNERGY",
+      "evidence_tier": 3,
+      "endpoint": "single_meal_absorption",
+      "severity": "info",
+      "trigger": {
+        "co_administered": [
+          "vitamin_c",
+          "iron"
+        ],
+        "same_slot_minutes": 60
+      },
+      "statement": "Ascorbic acid increases non-heme iron absorption from the same meal.",
+      "why_tier_3": "Single-meal absorption only. The honest answer to \"will this change my ferritin\" is no.",
+      "action": "informational_no_status_claim"
+    },
+    {
+      "rule_id": "rule:fat_soluble_no_fat",
+      "code": "FAT_SOLUBLE_NO_FAT",
+      "evidence_tier": 3,
+      "endpoint": "single_meal_absorption",
+      "severity": "info",
+      "trigger": {
+        "nutrient_in": [
+          "vitamin_a",
+          "vitamin_d",
+          "vitamin_e",
+          "vitamin_k"
+        ],
+        "with_fat": false
+      },
+      "statement": "Fat-soluble vitamins taken without dietary fat are absorbed less from that dose.",
+      "why_tier_3": "The primary vitamin D paper says it in its own title: intake conditions affect absorption of the supplement but not the 25(OH)D response. So this stays as information, never as a violation.",
+      "action": "informational_no_status_claim"
+    },
+    {
+      "rule_id": "rule:iron_calcium_timing",
+      "code": "TIMING_CONFLICT",
+      "evidence_tier": 2,
+      "endpoint": "single_meal_absorption",
+      "severity": "low",
+      "trigger": {
+        "co_administered": [
+          "calcium",
+          "iron"
+        ],
+        "same_slot_minutes": 120
+      },
+      "statement": "Separating calcium and a therapeutic iron dose by two hours removes the interaction without changing either dose.",
+      "action": "timing_advice_if_on_iron"
+    }
+  ],
+  "demo_stack": {
+    "note": "Every branch below is forced by this data, not by whatever the model decides to look at.",
+    "entries": [
+      {
+        "product_id": "supp:d3_2000",
+        "dose": 1,
+        "unit": "softgel",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:omega3_1000",
+        "dose": 1,
+        "unit": "softgel",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:multivitamin",
+        "dose": 1,
+        "unit": "tablet",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:b_complex",
+        "dose": 1,
+        "unit": "capsule",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:zinc_picolinate",
+        "dose": 1,
+        "unit": "capsule",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:iron_bisglycinate",
+        "dose": 1,
+        "unit": "capsule",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:calcium_citrate",
+        "dose": 1,
+        "unit": "tablet",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:vitamin_c_500",
+        "dose": 1,
+        "unit": "tablet",
+        "time_hhmm": "08:30",
+        "with_fat": false
+      },
+      {
+        "product_id": "supp:mg_glycinate",
+        "dose": 2,
+        "unit": "capsule",
+        "time_hhmm": "21:00",
+        "with_fat": true
+      }
+    ],
+    "expected_codes_in_one_run": [
+      "UL_EXCEEDED",
+      "NUTRIENT_OVERLAP",
+      "ABSORPTION_CONFLICT",
+      "ABSORPTION_SYNERGY",
+      "FAT_SOLUBLE_NO_FAT",
+      "TIMING_CONFLICT"
+    ],
+    "expected_empty_success_markers": [
+      "no_reference",
+      "scope_blocked",
+      "adherence_null_at_window_1"
+    ]
+  }
+}

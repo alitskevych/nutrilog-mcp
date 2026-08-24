@@ -198,7 +198,7 @@ def test_fully_specified_nutrient_constraint_is_accepted(server: MCPServer) -> N
                     "nutrient_ceilings": [
                         {
                             "nutrient": "magnesium",
-                            "basis": "total",
+                            "basis": "as_nutrient",
                             "headroom_amount": 50,
                             "unit": "mg",
                         }
@@ -207,14 +207,14 @@ def test_fully_specified_nutrient_constraint_is_accepted(server: MCPServer) -> N
                 "candidates": [
                     dict(
                         CANDIDATE,
-                        micros_per_100g={"magnesium": {"amount": 11, "unit": "mg", "basis": "total"}},
+                        micros_per_100g={"magnesium": {"amount": 11, "unit": "mg", "basis": "as_nutrient"}},
                     )
                 ],
                 "constraints": [
                     {
                         "code": "DO_NOT_INCREASE_NUTRIENT",
                         "nutrient": "magnesium",
-                        "basis": "total",
+                        "basis": "as_nutrient",
                         "severity": "high",
                     }
                 ],

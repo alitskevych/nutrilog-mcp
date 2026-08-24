@@ -380,7 +380,11 @@ def derive_basis(nutrient_id: str, column_footnotes: list[str]) -> tuple[str, st
         for phrase, mapping in BASIS_FROM_FOOTNOTE:
             if phrase in low and nutrient_id in mapping:
                 return mapping[nutrient_id], note
-    return nutrient_id, None
+    # No footnote redirects the basis, so the limit is written in the nutrient itself.
+    # `as_nutrient` rather than the nutrient's name: the *scope* may still restrict which
+    # pool may be compared (magnesium is the case in point), and mixing those two ideas
+    # into one field is what makes the comparison silently skip.
+    return "as_nutrient", None
 
 
 def scrape_table(table_id: str, kind: str, *, refetch: bool) -> tuple[list[dict], dict]:

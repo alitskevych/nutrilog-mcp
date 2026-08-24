@@ -48,6 +48,8 @@ class Nutrient(str, Enum):
     VITAMIN_K = "vitamin_k"
     FOLATE = "folate"
     NIACIN = "niacin"
+    VITAMIN_B6 = "vitamin_b6"
+    VITAMIN_B12 = "vitamin_b12"
     EPA_DHA = "epa_dha"
 
 
@@ -71,10 +73,24 @@ class Basis(str, Enum):
     # niacin
     NIACIN = "niacin"                  # the basis the 35 mg UL is written in
     NE = "ne"                          # derived; never compared to the UL
-    # everything else
-    TOTAL = "total"
+    # everything else: the nutrient is its own unit system, and no redirect applies
+    AS_NUTRIENT = "as_nutrient"
+
+
+class Pool(str, Enum):
+    """Which *pool* of intake an amount belongs to — orthogonal to `Basis`.
+
+    Keeping these apart matters, and conflating them produces a wrong answer on the single
+    most important row of the demo. `Basis` says which unit system a number is expressed in
+    (folic acid vs DFE); `Pool` says which intakes were summed into it (supplements only vs
+    food plus supplements). Magnesium's limit is written in plain elemental magnesium — so
+    its basis is ordinary — while its scope restricts comparison to the supplemental pool.
+    A single enum holding both cannot express that, and silently skips the comparison.
+    """
+
+    FOOD = "food"
     SUPPLEMENTAL = "supplemental"
-    PHARMACOLOGICAL = "pharmacological"
+    TOTAL = "total"
 
 
 class UlScope(str, Enum):
@@ -149,18 +165,24 @@ class LifeStage(str, Enum):
 
 
 class NutrientAmount(StrictModel):
-    """An amount that knows which basis it is expressed in.
+    """An amount that knows both which unit system it uses and which intakes it sums.
 
-    A bare number here would silently reintroduce the folate/retinol/niacin error the
-    whole design exists to avoid, which is why `basis` is required and not defaulted.
+    A bare number here would silently reintroduce the folate/retinol/niacin error the whole
+    design exists to avoid, which is why `basis` is required and not defaulted. `pool`
+    defaults to `total` because that is what the reference tables assume unless a footnote
+    says otherwise.
     """
 
     amount: Annotated[float, Field(ge=0, description="Amount in `unit`.")]
     unit: Annotated[MassUnit, Field(description="Unit `amount` is expressed in.")]
     basis: Annotated[
         Basis,
-        Field(description="Unit system this amount accumulates in. Required: an amount without a basis cannot be compared to a limit."),
+        Field(description="Unit system this amount is expressed in. Required: an amount without a basis cannot be compared to a limit."),
     ]
+    pool: Annotated[
+        Pool,
+        Field(description="Which intakes were summed into this amount. A PHARMACOLOGICAL_ONLY or SUPPLEMENT_AND_FORTIFIED limit may only be compared against the supplemental pool."),
+    ] = Pool.TOTAL
 
 
 class ToolErrorItem(StrictModel):
@@ -185,6 +207,7 @@ __all__ = [
     "MassUnit",
     "Nutrient",
     "NutrientAmount",
+    "Pool",
     "Severity",
     "Sex",
     "StrictModel",
