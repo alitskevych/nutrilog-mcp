@@ -220,3 +220,28 @@ def test_the_vault_probe_names_the_wrong_vault_rather_than_the_missing_note() ->
             raise RuntimeError("boom")
 
     assert "could not list" in asyncio.run(_probe_vault(_Broken("")))
+
+
+def test_a_divergent_vault_copy_is_named_rather_than_left_silent() -> None:
+    """Two checkouts of this repo have identical vaults, and that is the trap.
+
+    A run started in checkout B writes through Obsidian into whichever vault Obsidian has
+    open — A — and `make reset-state` in B then says «restored 0 notes, already identical»
+    and clears nothing. The reset that was supposed to undo a rehearsal is a no-op, and it
+    reads as success. Matching paths cannot catch it; only content can.
+    """
+    from agent.doctor import _same_copy
+    from agent.read_day import PROFILE_NOTE
+    from agent.reset_state import VAULT
+
+    local = (VAULT / PROFILE_NOTE).read_text(encoding="utf-8")
+
+    agrees = _same_copy(local, 6)
+    assert "DIFFERENT" not in agrees
+
+    diverged = _same_copy(local + "\n| `weight_kg` | 91 |\n", 6)
+    assert "DIFFERENT copy of demo-vault" in diverged
+    assert "reset is a no-op" in diverged
+
+    # Inconclusive is silent: a probe that could not read must not accuse anyone.
+    assert "DIFFERENT" not in _same_copy(None, 6)
