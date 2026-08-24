@@ -1,5 +1,5 @@
 # Two separate start commands, on purpose — see README.
-.PHONY: server agent doctor list-tools read-day capture-obsidian reset-state demo gen-docs record-fixtures test data data-refetch whoop-verify
+.PHONY: server agent doctor list-tools read-day capture-obsidian gen-docs reset-state demo demo-dry secret-sweep record-fixtures test data data-refetch whoop-verify
 
 server:                       ## terminal 1: the custom MCP server, listening before the agent exists
 	uv run python -m server
@@ -44,4 +44,16 @@ data-refetch:                 ## same, but re-download from NCBI and USDA first
 whoop-verify:                 ## diff a fresh real export against the committed schema manifest
 	uv run python data/whoop/capture_schema.py --verify --from $(EXPORT)
 
-# reset-state / demo / record-fixtures land with T32 and T29.
+reset-state:                  ## restore the vault from pristine and clear the ledger
+	uv run python -m agent.reset_state
+
+demo:                         ## scripted end-to-end pass: reset, doctor, four tools, verdict, failure
+	uv run python -m agent.demo
+
+demo-dry:                     ## the same, but print the verdict diff instead of writing it
+	uv run python -m agent.demo --dry-run
+
+secret-sweep:                 ## ignore rules, tracked files and git history, checked for credentials
+	uv run pytest tests/test_no_secrets.py -q
+
+# record-fixtures lands with T29.

@@ -1067,7 +1067,12 @@ nutrilog-mcp/
 │   ├── __main__.py                run · --doctor/--list-tools · --profile-note · --assume-no
 │   ├── connections.py             клієнти обох конекцій; negotiate_auto, не initialize
 │   ├── doctor.py                  діагностика: конекції + провайдер інференсу
-│   ├── mcp_config.json            ${OBSIDIAN_API_KEY} — інтерполяція, не літерал
+│   ├── failures.py                таксономія фейлів + коди виходу, одна на весь проєкт
+│   ├── read_day.py                етап 1: збір входів із vault, правило обриву
+│   ├── verdict_writer.py          vault_patch під заголовок Вердикт, ifMatch
+│   ├── capture_contract.py        сирі пари JSON-RPC -> docs/obsidian_raw_*.json
+│   ├── gen_tools_doc.py           docs/tools.md із живого сервера
+│   └── (конфіг-файла MCP НЕМА: усе з env, тому пастка «закомітили конфіг» неможлива)
 │   └── prompts/
 ├── data/
 │   ├── usda_sr_legacy/            похідна підмножина + build_subset.py + NOTICE
