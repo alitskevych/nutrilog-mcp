@@ -16,4 +16,16 @@ doctor:                       ## both MCP connections + inference provider, one 
 test:
 	uv run pytest -q
 
+data:                         ## rebuild every derived dataset from its primary source
+	uv run --group scrape python data/scrape_nasem_appj.py
+	uv run --group scrape python data/usda_sr_legacy/build_subset.py
+	uv run python data/build_portion_table.py
+	uv run python data/validate_catalog.py
+
+data-refetch:                 ## same, but re-download from NCBI and USDA first
+	uv run --group scrape python data/scrape_nasem_appj.py --refetch
+	uv run --group scrape python data/usda_sr_legacy/build_subset.py --refetch
+	uv run python data/build_portion_table.py
+	uv run python data/validate_catalog.py
+
 # reset-state / demo / gen-docs / record-fixtures land with T32, T14 and T29.

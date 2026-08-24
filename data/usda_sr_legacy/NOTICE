@@ -1,0 +1,34 @@
+USDA FoodData Central, SR Legacy (April 2018 release)
+https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip
+
+Licence
+-------
+Public domain. Works produced by the U.S. Department of Agriculture are not subject to
+copyright protection in the United States. No API key is used or required: this subset is
+built from the unauthenticated bulk download.
+
+Suggested citation
+------------------
+U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, SR
+Legacy (April 2018). fdc.nal.usda.gov
+
+What is in this directory
+-------------------------
+`subset.json` is a derived subset, not the source dataset. It contains 61
+foods selected by the seed list documented in `build_subset.py`, each carrying only the
+nutrients this project accumulates. Regenerate it with:
+
+    uv run --group scrape python data/usda_sr_legacy/build_subset.py
+
+Known limitation, stated rather than hidden
+-------------------------------------------
+SR Legacy data is frozen at the April 2018 release. It was chosen over Foundation Foods
+because Foundation covers only 394 products with substantial nutrient gaps, which is too
+sparse to compose real meals from. FNDDS would give a denser matrix at the cost of some
+values being calculated or imputed rather than measured.
+
+Do not merge this data with Open Food Facts
+-------------------------------------------
+Open Food Facts is ODbL, which is share-alike: a combined database would inherit that
+obligation on a half that never had it. OFF data lives in `data/off/` under its own
+LICENSE and is never joined into the same table as this one.

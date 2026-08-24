@@ -31,3 +31,7 @@ __pycache__/
 
 # working artifact of the docs pipeline, regenerated from docs/SPEC.html
 .spec-extract.txt
+
+# scraper/builder caches — raw upstream payloads, regenerated on demand
+data/.nasem_cache/
+data/usda_sr_legacy/.cache/

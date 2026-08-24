@@ -638,7 +638,8 @@ catalog_version, reference_dates{}</code></pre></div>
        "severity":"medium",
        "detail":"каталог заявляє 420 ккал на порцію, зі складу 510 (+21%)"}],
     "coverage":0.5, "degraded":false, "errors":[],
-    "persisted":false, "catalog_version":"2026-08-01" }</code></pre></div>
+    "persisted":false, "catalog_version":"2026-08-24" }</code></pre></div>
+        <p class="cap"><strong>Кожне число цього прикладу відтворюється з комітнутих даних, і це закріплено тестом.</strong> <code>office:0142</code> у <code>data/office_catalog.json</code> складається з 120 г мінтая + 70 г макаронів + 6 г масла + 25 г моркви = <code>serving_g: 221</code>; при <code>fraction: 0.5</code> це 110.5 г і саме ті чотири <code>usda_fdc_id</code> з <code>data/usda_sr_legacy/subset.json</code>. Макро складені з тих самих рядків USDA: 404 ккал на повну порцію, 202 на половину. Заявлені кейтерером 334 ккал розходяться зі складом на +21%, бо рядок меню не враховує масло — і це єдиний вхід перевірки <code>CLAIMED_VS_COMPUTED_DELTA</code>. Прогнати: <code>uv run python data/validate_catalog.py</code>.</p>
       </dd></div>
     </dl>
   </div>

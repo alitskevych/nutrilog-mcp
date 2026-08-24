@@ -131,12 +131,12 @@ T00 T01 → T10 → T13 → T20 T21 T22 T23 T24 → T25 T26 T27 → T12 → T30 
 
 ## Tier 2 — дані
 
-- [ ] **T20 · USDA SR Legacy** — 1.5 год
+- [x] **T20 · USDA SR Legacy** — 1.5 год ✅ 24.08
   Скачати CSV-zip (≈5.8 МБ, без ключа), витягти підмножину під каталог і комору,
   скрипт `build_subset.py`, `NOTICE` з атрибуцією.
   **Готово коли:** підмножина в git; `null` ≠ `0` у схемі; скрипт відтворює її з нуля.
 
-- [ ] **T21 · Скрейпер NASEM Appendix J** — 2 год
+- [x] **T21 · Скрейпер NASEM Appendix J** — 2 год ✅ 24.08
   `NBK545442`, таблиці `appJ_tab8` і `appJ_tab9` → `data/nih_dri_ul.json`.
   На кожен рядок: `ul_value`, `ul_unit`, **`ul_scope`** (`TOTAL` /
   `SUPPLEMENT_AND_FORTIFIED` / `PHARMACOLOGICAL_ONLY`), вікова група, стать,
@@ -145,7 +145,7 @@ T00 T01 → T10 → T13 → T20 T21 T22 T23 T24 → T25 T26 T27 → T12 → T30 
   **Готово коли:** магній = 350 мг з `PHARMACOLOGICAL_ONLY` і дослівною зноскою;
   жодне число не набрано руками; ODS **не** використовується як джерело (403 за Cloudflare).
 
-- [ ] **T22 · `portion_table` + `office_catalog`** — 2 год
+- [x] **T22 · `portion_table` + `office_catalog`** — 2 год ✅ 24.08
   Порції: скибка / чашка / ложка / шт / жменя / скуп → грами.
   Каталог: **12 страв**, склад у грамах з USDA-id, `serving_g`, `aliases`,
   `macros_claimed` (де кейтерер публікує), `provenance`, `catalog_version`.

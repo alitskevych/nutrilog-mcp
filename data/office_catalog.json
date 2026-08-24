@@ -1,0 +1,451 @@
+{
+  "catalog_version": "2026-08-24",
+  "meta": {
+    "what_this_is": "A project-derived table of composed dishes served by the office caterer. Composition only — never stored macros.",
+    "derivation_method": [
+      "The caterer publishes a weekly menu with dish names and, for some dishes, a kcal/macro line.",
+      "Component identity comes from the published menu text and from the dishes as served.",
+      "Component grams were obtained by weighing a served portion on a kitchen scale (single weighing per dish, rounded to 5 g).",
+      "Every component is bound to a USDA SR Legacy fdc_id present in data/usda_sr_legacy/subset.json — no free-text ingredients.",
+      "macros_claimed is transcribed verbatim from the caterer's menu where they publish one, and is null otherwise."
+    ],
+    "why_no_stored_macros": "Macros are always computed from components[] at call time. macros_claimed is the input to exactly one check (CLAIMED_VS_COMPUTED_DELTA) and is never an answer path — otherwise this file would be a lookup table of demo answers.",
+    "grams_confidence": "single weighing, rounded to 5 g; treat component grams as +/-10% and serving_g as the sum of those",
+    "wider_than_the_demo_days": "12 dishes are catalogued; the three demo days between them reference fewer. At least one dish eaten on a demo day is deliberately ABSENT from this catalog so the fallback to usda_local is visible rather than asserted.",
+    "deliberately_absent_examples": [
+      "борщ",
+      "вареники з картоплею",
+      "сирна запіканка"
+    ],
+    "component_roles": "protein | carb | fat | veg | sauce | dairy — the vocabulary exclude_component_roles filters on",
+    "dish_count": 12,
+    "claimed_vs_computed": "3 of 12 dishes carry a published claim. office:0142 is under-declared by ~21% against its own composition, which is what gives CLAIMED_VS_COMPUTED_DELTA something real to fire on. The delta is not a defect in either number: menu lines routinely omit cooking fat, and that is exactly the discrepancy the check exists to surface."
+  },
+  "dishes": [
+    {
+      "id": "office:0142",
+      "name": "Парові рибні котлетки зі спагеті",
+      "aliases": [
+        "рибні котлетки зі спагеті",
+        "рибні котлетки",
+        "котлетки з спагеті"
+      ],
+      "serving_g": 221,
+      "macros_claimed": {
+        "kcal": 334,
+        "protein_g": 28,
+        "fat_g": 4,
+        "carb_g": 46
+      },
+      "components": [
+        {
+          "usda_fdc_id": 173725,
+          "grams": 120,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 169736,
+          "grams": 70,
+          "role": "carb"
+        },
+        {
+          "usda_fdc_id": 173410,
+          "grams": 6,
+          "role": "fat"
+        },
+        {
+          "usda_fdc_id": 170393,
+          "grams": 25,
+          "role": "veg"
+        }
+      ],
+      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24"
+    },
+    {
+      "id": "office:0143",
+      "name": "Куряча грудка з гречкою",
+      "aliases": [
+        "курка з гречкою",
+        "грудка з гречкою",
+        "гречка з куркою"
+      ],
+      "serving_g": 228,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 171474,
+          "grams": 130,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 170685,
+          "grams": 70,
+          "role": "carb"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 8,
+          "role": "fat"
+        },
+        {
+          "usda_fdc_id": 170000,
+          "grams": 20,
+          "role": "veg"
+        }
+      ]
+    },
+    {
+      "id": "office:0144",
+      "name": "Плов з телятиною",
+      "aliases": [
+        "плов",
+        "плов з телятиною",
+        "рис з мʼясом"
+      ],
+      "serving_g": 280,
+      "macros_claimed": {
+        "kcal": 510,
+        "protein_g": 26,
+        "fat_g": 14,
+        "carb_g": 66
+      },
+      "components": [
+        {
+          "usda_fdc_id": 171820,
+          "grams": 110,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 169756,
+          "grams": 80,
+          "role": "carb"
+        },
+        {
+          "usda_fdc_id": 170393,
+          "grams": 50,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170000,
+          "grams": 30,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 10,
+          "role": "fat"
+        }
+      ],
+      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24"
+    },
+    {
+      "id": "office:0145",
+      "name": "Тушкована капуста зі свининою",
+      "aliases": [
+        "тушкована капуста",
+        "капуста зі свининою",
+        "капуста тушкована"
+      ],
+      "serving_g": 353,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 168263,
+          "grams": 100,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 169975,
+          "grams": 180,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170393,
+          "grams": 40,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170000,
+          "grams": 25,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 8,
+          "role": "fat"
+        }
+      ]
+    },
+    {
+      "id": "office:0146",
+      "name": "Салат з лососем",
+      "aliases": [
+        "салат з лососем",
+        "салат лосось",
+        "салат із лососем"
+      ],
+      "serving_g": 290,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 175167,
+          "grams": 90,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 168409,
+          "grams": 70,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170457,
+          "grams": 70,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170108,
+          "grams": 50,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 10,
+          "role": "sauce"
+        }
+      ]
+    },
+    {
+      "id": "office:0147",
+      "name": "Сирники зі сметаною",
+      "aliases": [
+        "сирники",
+        "сирники зі сметаною",
+        "сирники зі сметанкою"
+      ],
+      "serving_g": 255,
+      "macros_claimed": {
+        "kcal": 330,
+        "protein_g": 22,
+        "fat_g": 13,
+        "carb_g": 28
+      },
+      "components": [
+        {
+          "usda_fdc_id": 172182,
+          "grams": 150,
+          "role": "dairy"
+        },
+        {
+          "usda_fdc_id": 171287,
+          "grams": 50,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 169736,
+          "grams": 25,
+          "role": "carb"
+        },
+        {
+          "usda_fdc_id": 173442,
+          "grams": 30,
+          "role": "dairy"
+        }
+      ],
+      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24"
+    },
+    {
+      "id": "office:0148",
+      "name": "Овсянка на молоці з бананом",
+      "aliases": [
+        "овсянка",
+        "вівсянка",
+        "вівсянка з бананом",
+        "овсянка на молоці"
+      ],
+      "serving_g": 350,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 169705,
+          "grams": 60,
+          "role": "carb"
+        },
+        {
+          "usda_fdc_id": 172205,
+          "grams": 200,
+          "role": "dairy"
+        },
+        {
+          "usda_fdc_id": 173944,
+          "grams": 90,
+          "role": "veg"
+        }
+      ]
+    },
+    {
+      "id": "office:0149",
+      "name": "Сочевичний суп",
+      "aliases": [
+        "сочевичний суп",
+        "суп з сочевиці",
+        "сочевиця"
+      ],
+      "serving_g": 211,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 172420,
+          "grams": 70,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 170393,
+          "grams": 45,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170000,
+          "grams": 30,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170032,
+          "grams": 60,
+          "role": "carb"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 6,
+          "role": "fat"
+        }
+      ]
+    },
+    {
+      "id": "office:0150",
+      "name": "Запечена картопля з грибами",
+      "aliases": [
+        "запечена картопля",
+        "картопля з грибами",
+        "картопля печена"
+      ],
+      "serving_g": 345,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 170032,
+          "grams": 220,
+          "role": "carb"
+        },
+        {
+          "usda_fdc_id": 169251,
+          "grams": 90,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 10,
+          "role": "fat"
+        },
+        {
+          "usda_fdc_id": 173442,
+          "grams": 25,
+          "role": "dairy"
+        }
+      ]
+    },
+    {
+      "id": "office:0151",
+      "name": "Омлет зі шпинатом і сиром",
+      "aliases": [
+        "омлет",
+        "омлет зі шпинатом",
+        "омлет з сиром"
+      ],
+      "serving_g": 212,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 171287,
+          "grams": 120,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 168462,
+          "grams": 60,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170899,
+          "grams": 25,
+          "role": "dairy"
+        },
+        {
+          "usda_fdc_id": 173410,
+          "grams": 7,
+          "role": "fat"
+        }
+      ]
+    },
+    {
+      "id": "office:0152",
+      "name": "Грецький йогурт з горіхами й медом",
+      "aliases": [
+        "йогурт з горіхами",
+        "грецький йогурт",
+        "йогурт з медом"
+      ],
+      "serving_g": 205,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 170894,
+          "grams": 170,
+          "role": "dairy"
+        },
+        {
+          "usda_fdc_id": 170187,
+          "grams": 20,
+          "role": "fat"
+        },
+        {
+          "usda_fdc_id": 169640,
+          "grams": 15,
+          "role": "carb"
+        }
+      ]
+    },
+    {
+      "id": "office:0153",
+      "name": "Салат з нутом і броколі",
+      "aliases": [
+        "салат з нутом",
+        "нут з броколі",
+        "салат нут броколі"
+      ],
+      "serving_g": 240,
+      "macros_claimed": null,
+      "components": [
+        {
+          "usda_fdc_id": 173756,
+          "grams": 80,
+          "role": "protein"
+        },
+        {
+          "usda_fdc_id": 170379,
+          "grams": 100,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170108,
+          "grams": 50,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 10,
+          "role": "sauce"
+        }
+      ]
+    }
+  ]
+}

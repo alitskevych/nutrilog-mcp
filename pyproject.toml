@@ -33,3 +33,6 @@ packages = ["server", "agent"]
 dev = [
     "pytest>=9.1.1",
 ]
+scrape = [
+    "beautifulsoup4>=4.15.0",
+]

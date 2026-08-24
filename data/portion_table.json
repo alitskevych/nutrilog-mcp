@@ -1,0 +1,1499 @@
+{
+  "meta": {
+    "builder": "build_portion_table.py",
+    "builder_version": "1.0.0",
+    "built_at": "2026-08-24T08:35:24+00:00",
+    "derived_from": "data/usda_sr_legacy/subset.json",
+    "food_specific_entries": 132,
+    "foods_with_portions": 49,
+    "gram_spread_per_unit": {
+      "slice": {
+        "min_g": 3.0,
+        "max_g": 38.0,
+        "n": 16
+      },
+      "cup": {
+        "min_g": 28.0,
+        "max_g": 339.0,
+        "n": 73
+      },
+      "tbsp": {
+        "min_g": 9.1,
+        "max_g": 21.0,
+        "n": 6
+      },
+      "tsp": {
+        "min_g": 2.8,
+        "max_g": 4.5,
+        "n": 2
+      },
+      "piece": {
+        "min_g": 10.0,
+        "max_g": 1248.0,
+        "n": 35
+      }
+    },
+    "layers": {
+      "food_specific": "measured by USDA, cited with fdc_id; preferred whenever the food is known",
+      "generic": "declared project estimates for units USDA does not tabulate; each states its derivation"
+    },
+    "on_miss": "a unit absent from both layers returns PORTION_UNKNOWN for that entry only; it is never silently defaulted, and it never fails the whole call"
+  },
+  "aliases": {
+    "скибка": "slice",
+    "скиба": "slice",
+    "чашка": "cup",
+    "склянка": "cup",
+    "ложка": "spoon",
+    "столова ложка": "tbsp",
+    "чайна ложка": "tsp",
+    "шт": "piece",
+    "штука": "piece",
+    "жменя": "handful",
+    "скуп": "scoop",
+    "мірка": "scoop"
+  },
+  "generic": {
+    "handful": {
+      "grams": 30.0,
+      "applies_to": "nuts, seeds, dried fruit",
+      "derivation": "weighed 5 adult handfuls of mixed nuts on a kitchen scale, mean rounded to 5 g",
+      "confidence": "low",
+      "measured_by": "project author"
+    },
+    "scoop": {
+      "grams": 30.0,
+      "applies_to": "protein powder and similar supplement powders",
+      "derivation": "the scoop supplied with the product; label serving size, not a measured volume",
+      "confidence": "medium",
+      "measured_by": "product label"
+    },
+    "spoon": {
+      "grams": 15.0,
+      "applies_to": "generic fallback when the text says 'spoon' without specifying",
+      "derivation": "treated as a tablespoon; deliberately coarse, and flagged as ambiguous on use",
+      "confidence": "low",
+      "measured_by": "convention"
+    }
+  },
+  "food_specific": {
+    "171688": [
+      {
+        "unit": "cup",
+        "grams": 125.0,
+        "usda_modifier_verbatim": "cup, quartered or chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171688,
+        "food_description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+      },
+      {
+        "unit": "cup",
+        "grams": 109.0,
+        "usda_modifier_verbatim": "cup slices",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171688,
+        "food_description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+      },
+      {
+        "unit": "piece",
+        "grams": 223.0,
+        "usda_modifier_verbatim": "large (3-1/4\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171688,
+        "food_description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+      },
+      {
+        "unit": "piece",
+        "grams": 182.0,
+        "usda_modifier_verbatim": "medium (3\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171688,
+        "food_description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+      },
+      {
+        "unit": "piece",
+        "grams": 149.0,
+        "usda_modifier_verbatim": "small (2-3/4\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171688,
+        "food_description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+      }
+    ],
+    "171705": [
+      {
+        "unit": "cup",
+        "grams": 150.0,
+        "usda_modifier_verbatim": "cup, cubes",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171705,
+        "food_description": "Avocados, raw, all commercial varieties"
+      },
+      {
+        "unit": "cup",
+        "grams": 230.0,
+        "usda_modifier_verbatim": "cup, pureed",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171705,
+        "food_description": "Avocados, raw, all commercial varieties"
+      },
+      {
+        "unit": "cup",
+        "grams": 146.0,
+        "usda_modifier_verbatim": "cup, sliced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171705,
+        "food_description": "Avocados, raw, all commercial varieties"
+      }
+    ],
+    "173944": [
+      {
+        "unit": "cup",
+        "grams": 225.0,
+        "usda_modifier_verbatim": "cup, mashed",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173944,
+        "food_description": "Bananas, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 150.0,
+        "usda_modifier_verbatim": "cup, sliced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173944,
+        "food_description": "Bananas, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 101.0,
+        "usda_modifier_verbatim": "small (6\" to 6-7/8\" long)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173944,
+        "food_description": "Bananas, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 118.0,
+        "usda_modifier_verbatim": "medium (7\" to 7-7/8\" long)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173944,
+        "food_description": "Bananas, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 136.0,
+        "usda_modifier_verbatim": "large (8\" to 8-7/8\" long)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173944,
+        "food_description": "Bananas, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 152.0,
+        "usda_modifier_verbatim": "extra large (9\" or longer)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173944,
+        "food_description": "Bananas, raw"
+      }
+    ],
+    "173734": [
+      {
+        "unit": "cup",
+        "grams": 194.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173734,
+        "food_description": "Beans, black, mature seeds, raw"
+      },
+      {
+        "unit": "tbsp",
+        "grams": 12.1,
+        "usda_modifier_verbatim": "tbsp",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173734,
+        "food_description": "Beans, black, mature seeds, raw"
+      }
+    ],
+    "169145": [
+      {
+        "unit": "cup",
+        "grams": 136.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169145,
+        "food_description": "Beets, raw"
+      }
+    ],
+    "172688": [
+      {
+        "unit": "slice",
+        "grams": 32.0,
+        "usda_modifier_verbatim": "slice",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 172688,
+        "food_description": "Bread, whole-wheat, commercially prepared"
+      }
+    ],
+    "172689": [
+      {
+        "unit": "slice",
+        "grams": 25.0,
+        "usda_modifier_verbatim": "slice",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 172689,
+        "food_description": "Bread, whole-wheat, commercially prepared, toasted"
+      }
+    ],
+    "170379": [
+      {
+        "unit": "cup",
+        "grams": 91.0,
+        "usda_modifier_verbatim": "cup chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170379,
+        "food_description": "Broccoli, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 44.0,
+        "usda_modifier_verbatim": "cup, chopped or diced",
+        "amount": 0.5,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170379,
+        "food_description": "Broccoli, raw"
+      }
+    ],
+    "170685": [
+      {
+        "unit": "cup",
+        "grams": 164.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170685,
+        "food_description": "Buckwheat groats, roasted, dry"
+      }
+    ],
+    "173410": [
+      {
+        "unit": "tbsp",
+        "grams": 14.2,
+        "usda_modifier_verbatim": "tbsp",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173410,
+        "food_description": "Butter, salted"
+      },
+      {
+        "unit": "cup",
+        "grams": 227.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173410,
+        "food_description": "Butter, salted"
+      }
+    ],
+    "169975": [
+      {
+        "unit": "cup",
+        "grams": 89.0,
+        "usda_modifier_verbatim": "cup, chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169975,
+        "food_description": "Cabbage, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 70.0,
+        "usda_modifier_verbatim": "cup, shredded",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169975,
+        "food_description": "Cabbage, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 1248.0,
+        "usda_modifier_verbatim": "head, large (about 7\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169975,
+        "food_description": "Cabbage, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 908.0,
+        "usda_modifier_verbatim": "head, medium (about 5-3/4\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169975,
+        "food_description": "Cabbage, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 714.0,
+        "usda_modifier_verbatim": "head, small (about 4-1/2\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169975,
+        "food_description": "Cabbage, raw"
+      }
+    ],
+    "170393": [
+      {
+        "unit": "cup",
+        "grams": 128.0,
+        "usda_modifier_verbatim": "cup chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170393,
+        "food_description": "Carrots, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 110.0,
+        "usda_modifier_verbatim": "cup grated",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170393,
+        "food_description": "Carrots, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 122.0,
+        "usda_modifier_verbatim": "cup strips or slices",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170393,
+        "food_description": "Carrots, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 72.0,
+        "usda_modifier_verbatim": "large (7-1/4\" to 8-/1/2\" long)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170393,
+        "food_description": "Carrots, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 61.0,
+        "usda_modifier_verbatim": "medium",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170393,
+        "food_description": "Carrots, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 50.0,
+        "usda_modifier_verbatim": "small (5-1/2\" long)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170393,
+        "food_description": "Carrots, raw"
+      },
+      {
+        "unit": "slice",
+        "grams": 3.0,
+        "usda_modifier_verbatim": "slice",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170393,
+        "food_description": "Carrots, raw"
+      }
+    ],
+    "169986": [
+      {
+        "unit": "cup",
+        "grams": 107.0,
+        "usda_modifier_verbatim": "cup chopped (1/2\" pieces)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169986,
+        "food_description": "Cauliflower, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 840.0,
+        "usda_modifier_verbatim": "head large (6-7\" dia.)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169986,
+        "food_description": "Cauliflower, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 588.0,
+        "usda_modifier_verbatim": "head medium (5-6\" dia.)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169986,
+        "food_description": "Cauliflower, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 265.0,
+        "usda_modifier_verbatim": "head small (4\" dia.)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169986,
+        "food_description": "Cauliflower, raw"
+      }
+    ],
+    "173414": [
+      {
+        "unit": "cup",
+        "grams": 132.0,
+        "usda_modifier_verbatim": "cup, diced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173414,
+        "food_description": "Cheese, cheddar (Includes foods for USDA's Food Distribution Program)"
+      },
+      {
+        "unit": "cup",
+        "grams": 244.0,
+        "usda_modifier_verbatim": "cup, melted",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173414,
+        "food_description": "Cheese, cheddar (Includes foods for USDA's Food Distribution Program)"
+      },
+      {
+        "unit": "cup",
+        "grams": 113.0,
+        "usda_modifier_verbatim": "cup, shredded",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173414,
+        "food_description": "Cheese, cheddar (Includes foods for USDA's Food Distribution Program)"
+      },
+      {
+        "unit": "slice",
+        "grams": 28.0,
+        "usda_modifier_verbatim": "slice (1 oz)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173414,
+        "food_description": "Cheese, cheddar (Includes foods for USDA's Food Distribution Program)"
+      }
+    ],
+    "171292": [
+      {
+        "unit": "slice",
+        "grams": 21.0,
+        "usda_modifier_verbatim": "slice",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171292,
+        "food_description": "Cheese, cheddar, reduced fat (Includes foods for USDA's Food Distribution Program)"
+      }
+    ],
+    "170899": [
+      {
+        "unit": "slice",
+        "grams": 19.0,
+        "usda_modifier_verbatim": "slice (2/3 oz)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170899,
+        "food_description": "Cheese, cheddar, sharp, sliced"
+      },
+      {
+        "unit": "slice",
+        "grams": 21.0,
+        "usda_modifier_verbatim": "slice (3/4 oz)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170899,
+        "food_description": "Cheese, cheddar, sharp, sliced"
+      },
+      {
+        "unit": "slice",
+        "grams": 28.0,
+        "usda_modifier_verbatim": "slice (1 oz)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170899,
+        "food_description": "Cheese, cheddar, sharp, sliced"
+      }
+    ],
+    "172182": [
+      {
+        "unit": "cup",
+        "grams": 226.0,
+        "usda_modifier_verbatim": "cup (not packed)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 172182,
+        "food_description": "Cheese, cottage, lowfat, 2% milkfat"
+      }
+    ],
+    "173756": [
+      {
+        "unit": "cup",
+        "grams": 200.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173756,
+        "food_description": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw"
+      },
+      {
+        "unit": "tbsp",
+        "grams": 12.5,
+        "usda_modifier_verbatim": "tbsp",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173756,
+        "food_description": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw"
+      }
+    ],
+    "168409": [
+      {
+        "unit": "cup",
+        "grams": 52.0,
+        "usda_modifier_verbatim": "cup slices",
+        "amount": 0.5,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 168409,
+        "food_description": "Cucumber, with peel, raw"
+      }
+    ],
+    "171287": [
+      {
+        "unit": "piece",
+        "grams": 50.0,
+        "usda_modifier_verbatim": "large",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171287,
+        "food_description": "Egg, whole, raw, fresh"
+      },
+      {
+        "unit": "piece",
+        "grams": 56.0,
+        "usda_modifier_verbatim": "extra large",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171287,
+        "food_description": "Egg, whole, raw, fresh"
+      },
+      {
+        "unit": "cup",
+        "grams": 243.0,
+        "usda_modifier_verbatim": "cup (4.86 large eggs)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171287,
+        "food_description": "Egg, whole, raw, fresh"
+      },
+      {
+        "unit": "piece",
+        "grams": 44.0,
+        "usda_modifier_verbatim": "medium",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171287,
+        "food_description": "Egg, whole, raw, fresh"
+      },
+      {
+        "unit": "piece",
+        "grams": 38.0,
+        "usda_modifier_verbatim": "small",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171287,
+        "food_description": "Egg, whole, raw, fresh"
+      }
+    ],
+    "169230": [
+      {
+        "unit": "cup",
+        "grams": 136.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169230,
+        "food_description": "Garlic, raw"
+      },
+      {
+        "unit": "tsp",
+        "grams": 2.8,
+        "usda_modifier_verbatim": "tsp",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169230,
+        "food_description": "Garlic, raw"
+      }
+    ],
+    "169640": [
+      {
+        "unit": "cup",
+        "grams": 339.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169640,
+        "food_description": "Honey"
+      },
+      {
+        "unit": "tbsp",
+        "grams": 21.0,
+        "usda_modifier_verbatim": "tbsp",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169640,
+        "food_description": "Honey"
+      }
+    ],
+    "172420": [
+      {
+        "unit": "cup",
+        "grams": 192.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 172420,
+        "food_description": "Lentils, raw"
+      }
+    ],
+    "170871": [
+      {
+        "unit": "cup",
+        "grams": 246.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170871,
+        "food_description": "Milk, reduced fat, fluid, 2% milkfat, protein fortified, with added vitamin A and vitamin D"
+      }
+    ],
+    "170870": [
+      {
+        "unit": "cup",
+        "grams": 245.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170870,
+        "food_description": "Milk, reduced fat, fluid, 2% milkfat, with added nonfat milk solids and vitamin A and vitamin D"
+      }
+    ],
+    "172193": [
+      {
+        "unit": "cup",
+        "grams": 245.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 172193,
+        "food_description": "Milk, reduced fat, fluid, 2% milkfat, with added nonfat milk solids, without added vitamin A"
+      }
+    ],
+    "171267": [
+      {
+        "unit": "cup",
+        "grams": 244.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171267,
+        "food_description": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D"
+      }
+    ],
+    "172205": [
+      {
+        "unit": "cup",
+        "grams": 246.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 172205,
+        "food_description": "Milk, reduced fat, fluid, 2% milkfat, without added vitamin A and vitamin D"
+      }
+    ],
+    "169251": [
+      {
+        "unit": "cup",
+        "grams": 70.0,
+        "usda_modifier_verbatim": "cup, pieces or slices",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169251,
+        "food_description": "Mushrooms, white, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 96.0,
+        "usda_modifier_verbatim": "cup, whole",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169251,
+        "food_description": "Mushrooms, white, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 23.0,
+        "usda_modifier_verbatim": "large",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169251,
+        "food_description": "Mushrooms, white, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 18.0,
+        "usda_modifier_verbatim": "medium",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169251,
+        "food_description": "Mushrooms, white, raw"
+      },
+      {
+        "unit": "slice",
+        "grams": 6.0,
+        "usda_modifier_verbatim": "slice",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169251,
+        "food_description": "Mushrooms, white, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 10.0,
+        "usda_modifier_verbatim": "small",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169251,
+        "food_description": "Mushrooms, white, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 35.0,
+        "usda_modifier_verbatim": "cup pieces",
+        "amount": 0.5,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169251,
+        "food_description": "Mushrooms, white, raw"
+      }
+    ],
+    "170567": [
+      {
+        "unit": "cup",
+        "grams": 143.0,
+        "usda_modifier_verbatim": "cup, whole",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170567,
+        "food_description": "Nuts, almonds"
+      },
+      {
+        "unit": "cup",
+        "grams": 92.0,
+        "usda_modifier_verbatim": "cup, sliced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170567,
+        "food_description": "Nuts, almonds"
+      },
+      {
+        "unit": "cup",
+        "grams": 108.0,
+        "usda_modifier_verbatim": "cup, slivered",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170567,
+        "food_description": "Nuts, almonds"
+      },
+      {
+        "unit": "cup",
+        "grams": 95.0,
+        "usda_modifier_verbatim": "cup, ground",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170567,
+        "food_description": "Nuts, almonds"
+      }
+    ],
+    "170568": [
+      {
+        "unit": "cup",
+        "grams": 145.0,
+        "usda_modifier_verbatim": "cup whole kernels",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170568,
+        "food_description": "Nuts, almonds, blanched"
+      },
+      {
+        "unit": "tbsp",
+        "grams": 9.1,
+        "usda_modifier_verbatim": "tbsp",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170568,
+        "food_description": "Nuts, almonds, blanched"
+      }
+    ],
+    "168596": [
+      {
+        "unit": "cup",
+        "grams": 138.0,
+        "usda_modifier_verbatim": "cup whole kernels",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 168596,
+        "food_description": "Nuts, almonds, dry roasted, with salt added"
+      }
+    ],
+    "170158": [
+      {
+        "unit": "cup",
+        "grams": 138.0,
+        "usda_modifier_verbatim": "cup whole kernels",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170158,
+        "food_description": "Nuts, almonds, dry roasted, without salt added"
+      }
+    ],
+    "168592": [
+      {
+        "unit": "cup",
+        "grams": 144.0,
+        "usda_modifier_verbatim": "cup whole kernels",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 168592,
+        "food_description": "Nuts, almonds, honey roasted, unblanched"
+      }
+    ],
+    "168602": [
+      {
+        "unit": "cup",
+        "grams": 157.0,
+        "usda_modifier_verbatim": "cup whole kernels",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 168602,
+        "food_description": "Nuts, almonds, oil roasted, lightly salted"
+      }
+    ],
+    "169419": [
+      {
+        "unit": "cup",
+        "grams": 157.0,
+        "usda_modifier_verbatim": "cup whole kernels",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169419,
+        "food_description": "Nuts, almonds, oil roasted, with salt added"
+      }
+    ],
+    "170159": [
+      {
+        "unit": "cup",
+        "grams": 157.0,
+        "usda_modifier_verbatim": "cup whole kernels",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170159,
+        "food_description": "Nuts, almonds, oil roasted, without salt added"
+      }
+    ],
+    "170187": [
+      {
+        "unit": "cup",
+        "grams": 117.0,
+        "usda_modifier_verbatim": "cup, chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170187,
+        "food_description": "Nuts, walnuts, english"
+      },
+      {
+        "unit": "cup",
+        "grams": 80.0,
+        "usda_modifier_verbatim": "cup, ground",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170187,
+        "food_description": "Nuts, walnuts, english"
+      },
+      {
+        "unit": "cup",
+        "grams": 28.0,
+        "usda_modifier_verbatim": "cup, in shell, edible yield (7 nuts)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170187,
+        "food_description": "Nuts, walnuts, english"
+      },
+      {
+        "unit": "cup",
+        "grams": 100.0,
+        "usda_modifier_verbatim": "cup shelled (50 halves)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170187,
+        "food_description": "Nuts, walnuts, english"
+      },
+      {
+        "unit": "cup",
+        "grams": 120.0,
+        "usda_modifier_verbatim": "cup pieces or chips",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170187,
+        "food_description": "Nuts, walnuts, english"
+      }
+    ],
+    "169705": [
+      {
+        "unit": "cup",
+        "grams": 156.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169705,
+        "food_description": "Oats (Includes foods for USDA's Food Distribution Program)"
+      }
+    ],
+    "171413": [
+      {
+        "unit": "cup",
+        "grams": 216.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171413,
+        "food_description": "Oil, olive, salad or cooking"
+      },
+      {
+        "unit": "tsp",
+        "grams": 4.5,
+        "usda_modifier_verbatim": "tsp",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 171413,
+        "food_description": "Oil, olive, salad or cooking"
+      }
+    ],
+    "170000": [
+      {
+        "unit": "cup",
+        "grams": 160.0,
+        "usda_modifier_verbatim": "cup, chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 115.0,
+        "usda_modifier_verbatim": "cup, sliced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "tbsp",
+        "grams": 10.0,
+        "usda_modifier_verbatim": "tbsp chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 150.0,
+        "usda_modifier_verbatim": "large",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "slice",
+        "grams": 38.0,
+        "usda_modifier_verbatim": "slice, large (1/4\" thick)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 110.0,
+        "usda_modifier_verbatim": "medium (2-1/2\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "slice",
+        "grams": 14.0,
+        "usda_modifier_verbatim": "slice, medium (1/8\" thick)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 70.0,
+        "usda_modifier_verbatim": "small",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      },
+      {
+        "unit": "slice",
+        "grams": 9.0,
+        "usda_modifier_verbatim": "slice, thin",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170000,
+        "food_description": "Onions, raw"
+      }
+    ],
+    "169736": [
+      {
+        "unit": "cup",
+        "grams": 91.0,
+        "usda_modifier_verbatim": "cup spaghetti",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169736,
+        "food_description": "Pasta, dry, enriched"
+      },
+      {
+        "unit": "cup",
+        "grams": 122.0,
+        "usda_modifier_verbatim": "cup elbows",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169736,
+        "food_description": "Pasta, dry, enriched"
+      },
+      {
+        "unit": "cup",
+        "grams": 95.0,
+        "usda_modifier_verbatim": "cup penne",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169736,
+        "food_description": "Pasta, dry, enriched"
+      },
+      {
+        "unit": "cup",
+        "grams": 81.0,
+        "usda_modifier_verbatim": "cup farfalle",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169736,
+        "food_description": "Pasta, dry, enriched"
+      },
+      {
+        "unit": "cup",
+        "grams": 96.0,
+        "usda_modifier_verbatim": "cup rotini",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169736,
+        "food_description": "Pasta, dry, enriched"
+      },
+      {
+        "unit": "cup",
+        "grams": 64.0,
+        "usda_modifier_verbatim": "cup shells",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169736,
+        "food_description": "Pasta, dry, enriched"
+      },
+      {
+        "unit": "cup",
+        "grams": 90.0,
+        "usda_modifier_verbatim": "cup lasagna",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169736,
+        "food_description": "Pasta, dry, enriched"
+      }
+    ],
+    "170108": [
+      {
+        "unit": "cup",
+        "grams": 149.0,
+        "usda_modifier_verbatim": "cup, chopped",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170108,
+        "food_description": "Peppers, sweet, red, raw"
+      },
+      {
+        "unit": "cup",
+        "grams": 92.0,
+        "usda_modifier_verbatim": "cup, sliced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170108,
+        "food_description": "Peppers, sweet, red, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 164.0,
+        "usda_modifier_verbatim": "large (2-1/4 per pound, approx 3-3/4\" long, 3\" dia.)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170108,
+        "food_description": "Peppers, sweet, red, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 119.0,
+        "usda_modifier_verbatim": "medium (approx 2-3/4\" long, 2-1/2 dia.)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170108,
+        "food_description": "Peppers, sweet, red, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 74.0,
+        "usda_modifier_verbatim": "small",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170108,
+        "food_description": "Peppers, sweet, red, raw"
+      }
+    ],
+    "169756": [
+      {
+        "unit": "cup",
+        "grams": 185.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 169756,
+        "food_description": "Rice, white, long-grain, regular, raw, unenriched"
+      }
+    ],
+    "170556": [
+      {
+        "unit": "cup",
+        "grams": 129.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170556,
+        "food_description": "Seeds, pumpkin and squash seed kernels, dried"
+      }
+    ],
+    "173442": [
+      {
+        "unit": "cup",
+        "grams": 230.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 173442,
+        "food_description": "Sour cream, reduced fat"
+      }
+    ],
+    "168462": [
+      {
+        "unit": "cup",
+        "grams": 30.0,
+        "usda_modifier_verbatim": "cup",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 168462,
+        "food_description": "Spinach, raw"
+      }
+    ],
+    "170487": [
+      {
+        "unit": "cup",
+        "grams": 113.0,
+        "usda_modifier_verbatim": "cup, sliced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170487,
+        "food_description": "Squash, summer, all varieties, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 323.0,
+        "usda_modifier_verbatim": "large",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170487,
+        "food_description": "Squash, summer, all varieties, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 196.0,
+        "usda_modifier_verbatim": "medium",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170487,
+        "food_description": "Squash, summer, all varieties, raw"
+      },
+      {
+        "unit": "slice",
+        "grams": 9.9,
+        "usda_modifier_verbatim": "slice",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170487,
+        "food_description": "Squash, summer, all varieties, raw"
+      },
+      {
+        "unit": "piece",
+        "grams": 118.0,
+        "usda_modifier_verbatim": "small",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170487,
+        "food_description": "Squash, summer, all varieties, raw"
+      }
+    ],
+    "170457": [
+      {
+        "unit": "cup",
+        "grams": 149.0,
+        "usda_modifier_verbatim": "cup cherry tomatoes",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      {
+        "unit": "cup",
+        "grams": 180.0,
+        "usda_modifier_verbatim": "cup, chopped or sliced",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      {
+        "unit": "piece",
+        "grams": 182.0,
+        "usda_modifier_verbatim": "large whole (3\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      {
+        "unit": "piece",
+        "grams": 123.0,
+        "usda_modifier_verbatim": "medium whole (2-3/5\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      {
+        "unit": "slice",
+        "grams": 20.0,
+        "usda_modifier_verbatim": "slice, medium (1/4\" thick)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      {
+        "unit": "piece",
+        "grams": 91.0,
+        "usda_modifier_verbatim": "small whole (2-2/5\" dia)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      {
+        "unit": "slice",
+        "grams": 27.0,
+        "usda_modifier_verbatim": "slice, thick/large (1/2\" thick)",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      {
+        "unit": "slice",
+        "grams": 15.0,
+        "usda_modifier_verbatim": "slice, thin/small",
+        "amount": 1.0,
+        "layer": "food_specific",
+        "source": "USDA SR Legacy food_portion.csv",
+        "fdc_id": 170457,
+        "food_description": "Tomatoes, red, ripe, raw, year round average"
+      }
+    ]
+  }
+}
