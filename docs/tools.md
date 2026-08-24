@@ -17,7 +17,7 @@ Regenerate with `make gen-docs`. Do not edit the generated rows here — edit th
 
 | | |
 |---|---|
-| Generated at | 2026-08-24T18:10:53+00:00 |
+| Generated at | 2026-08-24T18:31:41+00:00 |
 | Endpoint | `http://127.0.0.1:8931/mcp` |
 | Negotiated revision | `2026-07-28` via `server/discover` |
 | Tools | 4 |
@@ -633,7 +633,7 @@ answer.
 
 *Verbatim, as exposed through MCP.*
 
-> Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the minimal relaxation that would admit a solution. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.
+> Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the relaxations that would admit a solution, where any exist. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.
 
 ### Input schema
 

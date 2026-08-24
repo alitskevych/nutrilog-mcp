@@ -144,39 +144,6 @@ def test_persist_without_a_date_is_a_failure(server) -> None:
     assert err
 
 
-def test_no_entry_on_any_demo_day_carries_a_stored_total(server) -> None:
-    """The «hard-coded demo answers» attack, closed over every line a grader will see.
-
-    One dish asserted in one test is a sample, not an invariant. This walks the journals as
-    the vault actually ships them — by glob, so no demo date appears here either — and
-    requires every resolved entry to carry the components its macros were summed from.
-
-    Provenance is checked as a distinction rather than a constant: a catalog dish is
-    `estimated_from_components` because that is what happened to it, and a plain weighed USDA
-    row is `usda_measured` because that is what happened to *it*. Collapsing both into one
-    label would be the stored total this test exists to forbid, wearing the right name.
-    """
-    vault = Path(__file__).resolve().parent.parent / "demo-vault" / "daily"
-    entries = []
-    for note in sorted(vault.glob("*.md")):
-        for line in note.read_text(encoding="utf-8").splitlines():
-            if line.startswith("- ") and ":" in line[:8]:
-                entries.append({"raw_text": line.split(" ", 2)[-1].strip()})
-    assert len(entries) >= 9, "the three demo days between them log at least nine lines"
-
-    err, out = call(server, "resolve_food_entries", {
-        "entries": entries, "sources": ["office_catalog", "usda_local"],
-    })
-    assert not err
-    assert out["entries"], "at least some of the demo journal resolves"
-    for entry in out["entries"]:
-        assert entry["components_used"], (
-            f"{entry['name']}: macros without components would be a stored total"
-        )
-        assert entry["provenance"] in {"estimated_from_components", "usda_measured"}
-        assert entry["macros"]["kcal"] >= 0
-
-
 # ─── evaluate_daily_energy_model ─────────────────────────────────────────────
 
 

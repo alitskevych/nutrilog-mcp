@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-08-24T18:10:53+00:00",
+    "generated_at": "2026-08-24T18:31:41+00:00",
     "endpoint": "http://127.0.0.1:8931/mcp",
     "revision": "2026-07-28",
     "revision_via": "server/discover",
@@ -1694,7 +1694,7 @@
       }
     },
     "plan_gap_closing_intake": {
-      "description": "Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the minimal relaxation that would admit a solution. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.",
+      "description": "Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the relaxations that would admit a solution, where any exist. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.",
       "inputSchema": {
         "type": "object",
         "$defs": {

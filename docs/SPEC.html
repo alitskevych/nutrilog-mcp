@@ -1114,64 +1114,16 @@ search          candidates_considered,
 
 <section id="s7">
   <div class="shead"><div class="snum">§ 07</div><h2>Структура репозиторію</h2></div>
-  <pre class="tree">
-nutrilog-mcp/
-├── README.md                      prereqs · install · config · ДВІ окремі команди старту
-├── DESIGN_RATIONALE.md            4 підпитання Submission item 6 + limitations
-├── DEFENCE.md                     хронометрований чекліст, 9 пунктів демо
-├── docs/
-│   ├── tools.md                   ГЕНЕРУЄТЬСЯ з live list_tools + прозові рядки
-│   ├── obsidian_contract.md       контракт одного read- і write-туліса, з сирим JSON
-│   └── errors.md                  таблиця кодів × клас (збій / деградація / порожній успіх)
-├── server/                        ← окремий процес
-│   ├── __main__.py                uvicorn :8931, Streamable HTTP
-│   ├── tools/
-│   │   ├── resolve_food.py
-│   │   ├── energy_model.py
-│   │   ├── supplements.py
-│   │   └── planner.py
-│   ├── schemas/                   Pydantic — input AND output, → outputSchema
-│   ├── sources/
-│   │   ├── off_client.py          rate limiter · User-Agent · backoff · дисковий кеш
-│   │   ├── transport.py           ← ШОВ replay сидить ТУТ, не в тулісах
-│   │   ├── usda.py  whoop.py  catalog.py  dri.py
-│   └── ledger.py                  SQLite: aliases, day_entries
-├── agent/
-│   ├── __main__.py                run · --doctor/--list-tools · --profile-note · --confirm
-│   ├── connections.py             клієнти обох конекцій; negotiate_auto, не initialize
-│   ├── doctor.py                  діагностика: конекції + провайдер інференсу
-│   ├── failures.py                таксономія фейлів + коди виходу, одна на весь проєкт
-│   ├── read_day.py                етап 1: збір входів із vault, правило обриву
-│   ├── verdict_writer.py          vault_patch під заголовок Вердикт, ifMatch
-│   ├── capture_contract.py        сирі пари JSON-RPC -> docs/obsidian_raw_*.json
-│   ├── gen_tools_doc.py           docs/tools.md із живого сервера
-│   └── (конфіг-файла MCP НЕМА: усе з env, тому пастка «закомітили конфіг» неможлива)
-│   └── prompts/
-├── data/
-│   ├── usda_sr_legacy/            похідна підмножина + build_subset.py + NOTICE
-│   ├── nih_dri_ul.json            зі скрейпера NASEM Appendix J + провенанс × 3 поля
-│   ├── office_catalog.json        склад у грамах; ширший за демо-дні
-│   ├── portion_table.json
-│   ├── supplements.json           склад з етикеток
-│   ├── whoop/
-│   │   ├── generate_synthetic.py  seed → байт-ідентична схема, ~30 днів + 3 демо
-│   │   └── synthetic_cycles.csv
-│   ├── off/
-│   │   ├── LICENSE                ← ODbL + DbCL, ОКРЕМО від USDA
-│   │   └── fixtures/              сирі відповіді: статус, заголовки, тіло, URL, час
-│   └── private/                   .gitignore — реальні дані, якщо користуєшся сам
-├── demo-vault/                    ← синтетична персона, три дні, БЕЗ блоків вердикту
-│   ├── profile.md  pantry.md  supplements.md
-│   └── daily/ 2026-08-22.md  2026-08-23.md  2026-08-24.md
-├── tests/
-│   ├── test_parity.py             live vs replay → ідентичний парсинг
-│   ├── test_no_stored_macros.py   кожен запис provenance=estimated_from_components
-│   ├── test_no_demo_branches.py   жодна дата/назва файлу в жодній умові
-│   └── test_idempotent_write.py   два прогони → байт-ідентична нотатка
-├── .env.example                   тільки плейсхолдери
-├── Makefile                       reset-state · gen-docs · demo · record-fixtures
-└── uv.lock                        піни, зокрема плагін і його комміт
-  </pre>
+
+  <div class="callout ok">
+    <div class="ctitle">Дерево вже наведене в §03 — тут воно не дублюється</div>
+    <p>Перша версія цього розділу друкувала своє власне дерево поруч із виправленим у §03, і
+    саме так воно розійшлося з реальністю вдруге: правку зробили в одному місці, а старий
+    список <code>off_client.py</code>, <code>transport.py</code>, <code>test_parity.py</code>,
+    <code>record-fixtures</code> — лишився в другому. Дерево, разом зі списком того, чого
+    немає навмисно і чому, — <a href="#s3">§ 03</a>. Нижче — операційні деталі, які §07
+    зобов'язаний назвати за рубрикою і які §03 не покриває.</p>
+  </div>
 
   <h3>Операційні деталі, які прямо названі в рубриці</h3>
   <div class="tw">
