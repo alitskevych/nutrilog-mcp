@@ -203,7 +203,7 @@ async def probe(spec: ConnectionSpec) -> ConnectionReport:
                 spec, OK, revision, via, sorted(tools, key=lambda t: t.name), vault=vault
             )
     except BaseException as error:  # noqa: BLE001 — the whole point is to report anything
-        spec_hit = classify(error, hint=trace.hint())
+        spec_hit = classify(error, hint=trace.hint(), connection=spec.key)
         return ConnectionReport(
             spec, DOWN, failure=describe(error), hint=spec_hit.remediation
         )

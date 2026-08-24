@@ -157,24 +157,37 @@ def test_a_refused_custom_server_is_not_reported_as_a_missing_obsidian() -> None
     """
     refused = _grouped(ConnectionRefusedError(61, "Connect call failed ('127.0.0.1', 8931)"))
 
-    with_hint = classify(refused, hint="http://127.0.0.1:8931/mcp")
-    assert with_hint.code is FailureClass.NUTRILOG_UNREACHABLE
-    assert with_hint.exit_code == 20
-    assert "make server" in with_hint.remediation
+    scoped = classify(refused, connection="nutrilog")
+    assert scoped.code is FailureClass.NUTRILOG_UNREACHABLE
+    assert scoped.exit_code == 20
+    assert "make server" in scoped.remediation
 
     obsidian = _grouped(ConnectionRefusedError(61, "Connect call failed ('127.0.0.1', 27124)"))
-    assert classify(obsidian, hint="https://127.0.0.1:27124/mcp/").code is (
-        FailureClass.OBSIDIAN_UNREACHABLE
-    )
+    assert classify(obsidian, connection="obsidian").code is FailureClass.OBSIDIAN_UNREACHABLE
 
 
-def test_the_hint_outranks_the_transport_message() -> None:
-    """The caller knows which connection it was dialling; the exception does not."""
+def test_scoping_removes_classes_rather_than_reordering_them() -> None:
+    """Both directions have to stay right, which is why this is a filter and not an order.
+
+    Reordering, or letting a hint outrank the message, fixes the transport case and breaks
+    the other one: a tool refusal arriving at the custom server's stage would be captured by
+    a transport class just because the caller named a URL. Scoping removes the classes that
+    cannot apply and leaves the rest matching normally.
+    """
     generic = _grouped(ConnectionRefusedError(61, "connection refused"))
-    assert classify(generic).code is FailureClass.OBSIDIAN_UNREACHABLE, "no hint, first match"
-    assert classify(generic, hint="http://127.0.0.1:8931/mcp").code is (
-        FailureClass.NUTRILOG_UNREACHABLE
+    assert classify(generic).code is FailureClass.OBSIDIAN_UNREACHABLE, "unscoped, first match"
+    assert classify(generic, connection="nutrilog").code is FailureClass.NUTRILOG_UNREACHABLE
+
+    refusal = _grouped(RuntimeError(
+        "evaluate_daily_energy_model failed: 1 validation error\nprofile.height_cm\nField required"
+    ))
+    assert classify(refusal, connection="nutrilog").code is FailureClass.NUTRILOG_TOOL_REFUSED, (
+        "a tool saying no is not a connection failing"
     )
+
+    # A transport error whose message does not carry the port still lands on the right one.
+    quiet = _grouped(OSError("All connection attempts failed"))
+    assert classify(quiet, connection="nutrilog").code is FailureClass.NUTRILOG_UNREACHABLE
 
 
 def test_the_provider_raises_its_own_class_rather_than_being_pattern_matched() -> None:

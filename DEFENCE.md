@@ -27,9 +27,12 @@ resetting and that entry resolves silently at confidence 1.0, so the branch that
 to miss, offer five candidates and wait never fires. The most convincing sixty seconds of the
 demo is exactly the part that stops working, and it stops working *quietly*.
 
-Measured over three back-to-back rehearsal passes: with no confirmation step, nothing is
-written to the ledger at all — the stub model declines to break a tie, so the file is never
-created. The hazard is created by the demo, not by the runs.
+Measured over three back-to-back rehearsal passes. With no confirmation step nothing is
+written to the ledger at all — the stub declines to break a tie, so the file is never
+created; the hazard is created by the demo, not by the runs. And it is real once it exists:
+after a rehearsal that includes the confirm step, `make agent-verbose DAY=2026-08-23` opens
+with `resolve pass 1: 4 resolved, 2 unresolved` instead of `3 resolved, 3 unresolved`, and
+after `make reset-state` it is back to 3 and 3.
 
 Then, in order:
 
@@ -62,13 +65,28 @@ submission.
 | 5. Variations and questions | 3:30 | — |
 | **Total** | **13:30** | all nine |
 
-Runs are not a constraint. **Measured, with the shipped `.env`** (no provider, so the
-deterministic stub answers): every command in this script finishes in 1.0–1.4 seconds, and
-the whole nine-command sequence is about ten seconds of machine time — 1% of the budget. With
-a provider configured, the model is called at most four times per day — three interpretations
-plus the verdict on the dirty day, one verdict on the others — which puts a run at roughly
-15–25 seconds and all three days inside a minute. Either way the ceiling is the graph: in a
-free-running loop every step is a round trip.
+Runs are not a constraint. **Measured over two full timed passes**, with the shipped `.env`
+(no provider, so the deterministic stub answers), every command in the script:
+
+| | | | | |
+|---|--:|---|--:|---|
+| `make reset-state` | 0.2 s | `make agent DAY=…` | 1.2–1.4 s | exit 0 |
+| `make doctor` | 1.0–1.2 s | bad key | 1.0–1.1 s | exit 10 |
+| `make agent-dry` | 1.3 s | missing note | 1.0–1.1 s | exit 11 |
+| `make agent-verbose` | 1.3 s | incomplete profile | 1.0–1.2 s | exit 21 |
+| `--confirm` | 1.2–1.3 s | server stopped | — | exit 20 |
+
+**Eleven commands, about twelve seconds of machine time — 1.5% of the budget.** The rest is
+speech. With a provider configured the model is called at most four times per day — three
+interpretations plus the verdict on the dirty day, one verdict on the others — which puts a
+run at roughly 15–25 seconds and all three days inside a minute. Either way the ceiling is
+the graph: in a free-running loop every step is a round trip.
+
+The material to be read out verbatim (every *italic* line and blockquote here) is about 690
+words — five to six minutes at a normal speaking pace. The other seven or eight minutes are
+unscripted explanation off the bullets, and that is where a rehearsal overruns. **Segment 3
+is the thinnest script against the largest budget** — 3:30, mostly the supplement contract —
+so time that one first.
 
 ---
 
@@ -239,11 +257,12 @@ Nothing to restore — the override lived for one process. Then a second failure
 is time:
 
 ```bash
-make agent DAY=2026-01-15
+uv run python -m agent --date 2026-01-15
 ```
 
 Exit 11, and it is literally *"request a missing note"* from the approved-server table's own
-list of typical failures.
+list of typical failures. Through `make` the code still prints — `make: *** [agent] Error 11`
+— but make's own exit status is 2, so check codes directly.
 
 ---
 
@@ -410,6 +429,24 @@ on a demo day is deliberately absent so the fallback is visible. And the alias s
 empty — you just watched it being filled.
 
 ---
+
+## Rehearsal log
+
+Two full timed passes, plus one deliberately without the reset. What they settled:
+
+* **Every documented claim in this file was executed before the first pass** and the ones
+  that did not reproduce were rewritten — the timings, the block count in `make doctor`, the
+  empty-success examples, the NASEM report count, the token figure, the provenance claim, and
+  the reason step zero exists. That sweep also found three exit codes the tables promised and
+  the code could not produce (14, 20, 30); all three now reproduce on demand.
+* **Nothing degrades between passes** except the thing that is supposed to: with the alias
+  confirmed, the ambiguous match resolves silently on the next run, and `make reset-state`
+  puts it back. Verified in both directions.
+* **The clean day and the over-budget day take the same time as the dirty day**, so cutting
+  them buys seconds, not minutes. Cut them for attention, not for the clock.
+* **Nothing in the script needs a provider.** The stub answers, `make doctor` says `[STUB]`
+  and exits 0. If a key is configured before the take, budget 15–25 seconds per run and
+  re-time segment 3.
 
 ## What to cut, in this order
 

@@ -130,7 +130,9 @@ async def run_day(
             inputs = await read_day(obsidian, date, profile_note=profile_note, trace=trace_http)
     except BaseException as error:  # noqa: BLE001 — a traceback is not an answer
         aborted = next((leaf for leaf in leaves(error) if isinstance(leaf, AgentAborted)), None)
-        spec = aborted.spec if aborted else classify(error, hint=trace_http.hint())
+        spec = aborted.spec if aborted else classify(
+            error, hint=trace_http.hint(), connection="obsidian"
+        )
         detail = aborted.detail if aborted else describe(error)
         print(render_failure(spec, detail, stage=f"reading inputs for {date}"))
         return RunOutcome(spec.exit_code)
@@ -170,7 +172,7 @@ async def run_day(
         # at from a transport message; everything else in this stage is the custom server.
         aborted = next((leaf for leaf in leaves(error) if isinstance(leaf, AgentAborted)), None)
         detail = aborted.detail if aborted else describe(error)
-        spec = aborted.spec if aborted else classify(error, hint=nutrilog_spec(env).url)
+        spec = aborted.spec if aborted else classify(error, connection="nutrilog")
         print(render_failure(spec, detail, stage=f"running the flow for {date}"))
         if spec.code is FailureClass.NUTRILOG_TOOL_REFUSED:
             print("  note   the tool that refused is named above, with its own code")
@@ -231,7 +233,7 @@ async def run_day(
         if refused is not None:
             print(render_write_refusal(str(refused)), file=sys.stderr)
             return RunOutcome(14, verdict, tuple(state.get("trace") or ()))
-        spec = classify(error, hint=obsidian_spec(env).url)
+        spec = classify(error, connection="obsidian")
         print(render_failure(spec, describe(error), stage="writing the verdict"))
         return RunOutcome(spec.exit_code, verdict, tuple(state.get("trace") or ()))
 

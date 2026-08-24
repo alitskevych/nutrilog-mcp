@@ -51,11 +51,17 @@ class FailureSpec:
     how_to_provoke: str
     # Substrings matched, case-insensitively, anywhere in the exception tree.
     signatures: tuple[str, ...] = ()
+    # Which connection this class can possibly be about. The caller knows which one it was
+    # dialling and the exception does not: "connection refused" is the same string whichever
+    # server refused, so without this the first matching class wins and the printed advice is
+    # about the wrong process. `None` means the class is not tied to a connection.
+    connection: str | None = None
 
 
 TAXONOMY: tuple[FailureSpec, ...] = (
     FailureSpec(
         FailureClass.OBSIDIAN_UNAUTHORISED,
+        connection="obsidian",
         exit_code=10,
         summary="the Obsidian connection refused the API key",
         remediation=(
@@ -67,6 +73,7 @@ TAXONOMY: tuple[FailureSpec, ...] = (
     ),
     FailureSpec(
         FailureClass.OBSIDIAN_NOTE_NOT_FOUND,
+        connection="obsidian",
         exit_code=11,
         summary="the requested note does not exist in the vault",
         remediation=(
@@ -82,6 +89,7 @@ TAXONOMY: tuple[FailureSpec, ...] = (
     ),
     FailureSpec(
         FailureClass.OBSIDIAN_UNREACHABLE,
+        connection="obsidian",
         exit_code=12,
         summary="nothing is listening on the Obsidian MCP endpoint",
         remediation=(
@@ -98,6 +106,7 @@ TAXONOMY: tuple[FailureSpec, ...] = (
     ),
     FailureSpec(
         FailureClass.OBSIDIAN_TLS_UNTRUSTED,
+        connection="obsidian",
         exit_code=13,
         summary="the plugin's self-signed certificate was rejected",
         remediation=(
@@ -110,6 +119,7 @@ TAXONOMY: tuple[FailureSpec, ...] = (
     ),
     FailureSpec(
         FailureClass.NUTRILOG_TOOL_REFUSED,
+        connection="nutrilog",
         exit_code=21,
         summary="a tool on the custom server refused the call",
         remediation=(
@@ -135,6 +145,7 @@ TAXONOMY: tuple[FailureSpec, ...] = (
     ),
     FailureSpec(
         FailureClass.NUTRILOG_UNREACHABLE,
+        connection="nutrilog",
         exit_code=20,
         summary="the custom MCP server is not answering",
         remediation="start it in its own terminal: make server",
@@ -143,6 +154,7 @@ TAXONOMY: tuple[FailureSpec, ...] = (
     ),
     FailureSpec(
         FailureClass.INFERENCE_UNAVAILABLE,
+        connection="inference",
         exit_code=30,
         summary="the model provider did not answer",
         remediation=(
@@ -205,30 +217,44 @@ def describe(error: BaseException) -> str:
     return " <- ".join(seen[:3])[:240] or f"{type(error).__name__}: {error}"[:240]
 
 
-def classify(error: BaseException, *, hint: str = "") -> FailureSpec:
-    """Match an exception tree against the taxonomy, hint first.
+def classify(
+    error: BaseException, *, hint: str = "", connection: str | None = None
+) -> FailureSpec:
+    """Match an exception tree against the taxonomy, scoped to the connection in play.
 
-    `hint` lets a caller add context the exception itself lacks — a 404 body says nothing
-    about what was missing, and a refused TCP connection says nothing about *which* server
-    refused it.
+    `hint` adds context the exception itself lacks — a 404 body says nothing about what was
+    missing. `connection` does something different and more important: it removes the classes
+    that cannot apply.
 
-    That second one is why the hint is matched first rather than merged into one haystack.
     "Connection refused" is a signature of `OBSIDIAN_UNREACHABLE` and it is also exactly what
-    a stopped custom server produces, so with one flat pass the first matching class won and
-    "start Obsidian" was the advice printed when the thing to start was `make server`. A
-    signature found in the caller's own description of what it was dialling outranks the same
-    signature found in a transport error, because the caller is the one that knows.
+    a stopped custom server produces, so an unscoped match returned "open Obsidian" when the
+    thing to start was `make server`. Scoping by connection rather than reordering the table
+    is what keeps both directions right: a tool refusal reaching the custom server's stage
+    must not be captured by a transport class just because the caller named a URL.
     """
     text = " ".join(f"{type(leaf).__name__}: {leaf}" for leaf in leaves(error)).lower()
-    hint = hint.lower()
-    for haystack in (hint, f"{hint} {text}"):
-        if not haystack.strip():
-            continue
-        for spec in TAXONOMY:
-            if any(signature in haystack for signature in spec.signatures):
-                return spec
-    if any(isinstance(leaf, ssl.SSLError) for leaf in leaves(error)):
+    haystack = f"{hint.lower()} {text}"
+    candidates = [
+        spec
+        for spec in TAXONOMY
+        if connection is None or spec.connection in (connection, None)
+    ]
+    for spec in candidates:
+        if any(signature in haystack for signature in spec.signatures):
+            return spec
+    if any(isinstance(leaf, ssl.SSLError) for leaf in leaves(error)) and connection in (
+        None,
+        "obsidian",
+    ):
         return _BY_CODE[FailureClass.OBSIDIAN_TLS_UNTRUSTED]
+    # A transport failure on a named connection, whose message did not happen to carry the
+    # port. Better the right connection's "not answering" than UNCLASSIFIED.
+    if connection and any(isinstance(leaf, OSError) for leaf in leaves(error)):
+        unreachable = next(
+            (spec for spec in candidates if spec.code.value.endswith("_UNREACHABLE")), None
+        )
+        if unreachable is not None:
+            return unreachable
     return UNCLASSIFIED
 
 
