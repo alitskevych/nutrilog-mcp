@@ -967,28 +967,27 @@ search          candidates_considered,
         <div class="codewrap"><pre><code>→ { "gap":{"kcal_max":520,"protein_g_min":48,
             "fiber_g_min":11},
     "candidates":[ ...6 позицій з pantry.md... ],
-    "constraints":[
-      {"code":"DO_NOT_INCREASE_NUTRIENT",
-       "nutrient":"magnesium","severity":"high"}],
     "max_items":3 }
 
 ← { "feasible":false,
     "options":[],
     "infeasibility":{
       "binding_constraint":"PROTEIN_FLOOR_VS_KCAL_CEILING",
-      "explanation":"найщільніший доступний білок —
-        скир 10.3 г/100 ккал; 48 г білка потребують
-        мінімум 466 ккал, а разом із порогом фібри
-        11 г мінімальний набір дає 604 ккал > 520",
-      "slack_needed":{"kcal":84,"protein_g":0},
+      "explanation":"Protein alone fits under the ceiling,
+        but not together with the fiber floor of 11 g:
+        no combination satisfies both within 520 kcal.",
+      "slack_needed":{"kcal":156.5,"protein_g":0},
       "relaxation_suggestions":[
-        {"constraint":"fiber_g_min",
-         "minimal_change":"11 → 6 г"},
+        {"constraint":"gap.fiber_g_min",
+         "minimal_change":"11 → 0 g admits a solution"},
         {"constraint":"gap.kcal_max",
-         "minimal_change":"520 → 604 ккал"}]},
+         "minimal_change":"520 → 676 kcal admits a solution"}]},
     "search":{"candidates_considered":6,
-      "combinations_evaluated":847,
-      "method":"exhaustive"} }</code></pre></div>
+      "combinations_evaluated":3858,
+      "method":"branch_and_bound"} }</code></pre></div>
+        <p class="cap"><strong>Числа з прогону на комітнутій коморі, і кожне перевірне.</strong> Найщільніший доступний білок — сир 12.9 г на 100 ккал, тому 48 г білка самі вміщаються (518 ккал), а разом із порогом фібри 11 г мінімальний набір дає 676 ккал проти стелі 520 плюс 5% допуску. Звідси <code>slack_needed.kcal: 156.5</code>. Обидва послаблення не заявлені, а знайдені тим самим пошуком: <code>fiber_g_min → 0</code> справді впускає розв'язок на 518.5 ккал, і це закріплено тестом, який його переганяє.</p>
+        <p class="cap"><strong>Зв'язуючий констрейнт виводиться, а не називається.</strong> Туліс не питає «яка умова спрацювала першою» — він по черзі знімає одну умову, переганяє той самий пошук і дивиться, чи з'явилась опція. Зв'язуючою названа та, чиє зняття відкриває розв'язок. Без цього <code>binding_constraint</code> був би просто іменем першого <code>if</code>.</p>
+        <p class="cap"><strong><code>NUTRIENT_CEILING</code> — єдина умова, яку туліс називає, але ніколи не пропонує зняти.</strong> Запас походить з опублікованої верхньої межі споживання, тому запропонувати її підняти означало б порадити перевищити ліміт. Тому в цьому прикладі констрейнта на магній немає: на цій коморі він не зв'язуючий, а вигадувати його в приклад було б тим самим, що заявити перевірку, якої не було. Досяжність <code>NUTRIENT_CEILING</code> як зв'язуючого доводиться окремим тестом на вході, де він справді ріже.</p>
         <p class="cap">Ось за що цей tool рахується змістовним: задача багатоцільова (ккал <em>і</em> білок <em>і</em> фібра — жадібний по калоріях порушує білковий поріг), з дискретними кроками мас і зовнішніми констрейнтами. Фільтр рядків такого виходу не дає. Але це доводиться <strong>лише якщо шлях infeasible реально відпрацьовує на демо</strong> — тому один демо-день зроблений навмисно нерозв'язним.</p>
       </dd></div>
     </dl>

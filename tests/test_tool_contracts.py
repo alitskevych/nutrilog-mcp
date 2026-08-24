@@ -73,7 +73,7 @@ VALID_CALLS = {
         "profile": PROFILE,
     },
     "plan_gap_closing_intake": {
-        "gap": {"kcal_max": 520, "protein_g_min": 48},
+        "gap": {"kcal_max": 520, "protein_g_min": 20},
         "candidates": [CANDIDATE],
     },
 }
@@ -153,7 +153,7 @@ REJECTED = [
         "nutrient constraint without a nutrient",
         "plan_gap_closing_intake",
         {
-            "gap": {"kcal_max": 520, "protein_g_min": 48},
+            "gap": {"kcal_max": 520, "protein_g_min": 20},
             "candidates": [CANDIDATE],
             "constraints": [{"code": "DO_NOT_INCREASE_NUTRIENT", "severity": "high"}],
         },
@@ -162,7 +162,7 @@ REJECTED = [
         "slot constraint without a slot",
         "plan_gap_closing_intake",
         {
-            "gap": {"kcal_max": 520, "protein_g_min": 48},
+            "gap": {"kcal_max": 520, "protein_g_min": 20},
             "candidates": [CANDIDATE],
             "constraints": [{"code": "AVOID_IN_SLOT", "severity": "low"}],
         },
@@ -171,7 +171,7 @@ REJECTED = [
         "exclusion without an item",
         "plan_gap_closing_intake",
         {
-            "gap": {"kcal_max": 520, "protein_g_min": 48},
+            "gap": {"kcal_max": 520, "protein_g_min": 20},
             "candidates": [CANDIDATE],
             "constraints": [{"code": "EXCLUDE_ITEM", "severity": "low"}],
         },
@@ -200,7 +200,11 @@ def test_fully_specified_nutrient_constraint_is_accepted(server: MCPServer) -> N
             {
                 "gap": {
                     "kcal_max": 520,
-                    "protein_g_min": 48,
+                    # Reachable on purpose: the single candidate yields 41.2 g of protein at
+                    # its maximum mass, and this test is about schema acceptance rather than
+                    # about the gap being hard. An unreachable floor is GAP_INVALID, which is
+                    # correct behaviour and is covered in test_tool_behaviour.py.
+                    "protein_g_min": 20,
                     "nutrient_ceilings": [
                         {
                             "nutrient": "magnesium",

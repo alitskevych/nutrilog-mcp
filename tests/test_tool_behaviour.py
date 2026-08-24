@@ -412,3 +412,216 @@ def test_vitamin_e_in_iu_without_a_form_is_unconvertible(server) -> None:
         "profile": SUPPLEMENT_PROFILE,
     })
     assert err
+
+
+# ─── plan_gap_closing_intake ─────────────────────────────────────────────────
+
+
+def _pantry_candidate(prefix: str, min_g: float, max_g: float, step_g: float, **extra) -> dict:
+    """Build a planner candidate from the committed USDA subset.
+
+    Candidates are constructed from real rows rather than invented numbers so that an
+    infeasibility result is a fact about the data, not about a fixture tuned to produce it.
+    """
+    from server.sources import loaders
+
+    matches = [
+        (fdc_id, food["description"])
+        for fdc_id, food in loaders.usda_foods().items()
+        if food["description"].startswith(prefix)
+    ]
+    fdc_id, description = sorted(matches, key=lambda row: len(row[1]))[0]
+    amount = lambda key: loaders.usda_nutrient(fdc_id, key) or 0.0  # noqa: E731
+    return {
+        "id": f"usda:{fdc_id}",
+        "name": description[:40],
+        "source": "usda_local",
+        "kcal_per_100g": amount("kcal"),
+        "protein_g_per_100g": amount("protein_g"),
+        "fat_g_per_100g": amount("fat_g"),
+        "carb_g_per_100g": amount("carb_g"),
+        "fiber_g_per_100g": amount("fiber_g"),
+        "min_g": min_g,
+        "max_g": max_g,
+        "step_g": step_g,
+        **extra,
+    }
+
+
+MAGNESIUM = lambda mg: {  # noqa: E731
+    "magnesium": {"amount": mg, "unit": "mg", "basis": "as_nutrient", "pool": "food"}
+}
+
+
+@pytest.fixture(scope="module")
+def pantry() -> list[dict]:
+    """The demo pantry, deliberately thin — see demo-vault/pantry.md."""
+    return [
+        _pantry_candidate("Cheese, cottage, lowfat, 2% milkfat", 50, 400, 25),
+        _pantry_candidate("Oats", 25, 200, 25),
+        _pantry_candidate("Nuts, almonds", 25, 100, 25),
+        _pantry_candidate("Bananas, raw", 50, 200, 25),
+        _pantry_candidate("Oil, olive", 5, 30, 5),
+        _pantry_candidate("Honey", 10, 60, 10),
+    ]
+
+
+def test_infeasible_is_a_success_with_a_derived_binding_constraint(server, pantry) -> None:
+    """The demo day's gap, and the reason `feasible: false` is not an error.
+
+    The binding constraint has to come from what actually blocks the search, not from
+    whichever check happens to run first — so the relaxation offered here is checked
+    against reality in the next test.
+    """
+    err, out = call(server, "plan_gap_closing_intake", {
+        "gap": {"kcal_max": 520, "protein_g_min": 48, "fiber_g_min": 11},
+        "candidates": pantry,
+    })
+    assert not err, "an unsolvable problem is a computed answer, not a failure"
+    assert out["feasible"] is False
+    assert out["options"] == []
+
+    infeasibility = out["infeasibility"]
+    assert infeasibility["binding_constraint"] == "PROTEIN_FLOOR_VS_KCAL_CEILING"
+    assert infeasibility["slack_needed"]["kcal"] > 0, "a shortfall of zero explains nothing"
+    offered = {r["constraint"] for r in infeasibility["relaxation_suggestions"]}
+    assert {"gap.fiber_g_min", "gap.kcal_max"} <= offered
+    assert out["search"]["combinations_evaluated"] > 0, "nothing was actually searched"
+
+
+def test_the_offered_relaxation_actually_admits_a_solution(server, pantry) -> None:
+    """A suggestion nobody checked is a guess. This runs the search it promises."""
+    _, blocked = call(server, "plan_gap_closing_intake", {
+        "gap": {"kcal_max": 520, "protein_g_min": 48, "fiber_g_min": 11},
+        "candidates": pantry,
+    })
+    assert blocked["feasible"] is False
+
+    _, relaxed = call(server, "plan_gap_closing_intake", {
+        "gap": {"kcal_max": 520, "protein_g_min": 48, "fiber_g_min": 0},
+        "candidates": pantry,
+    })
+    assert relaxed["feasible"] is True
+    best = relaxed["options"][0]
+    assert best["totals"]["protein_g"] >= 48
+    assert best["totals"]["kcal"] <= 520 * 1.05
+
+
+def test_options_are_ranked_and_satisfy_what_they_claim(server, pantry) -> None:
+    _, out = call(server, "plan_gap_closing_intake", {
+        "gap": {"kcal_max": 700, "protein_g_min": 48, "fiber_g_min": 11},
+        "candidates": pantry,
+    })
+    assert out["feasible"] is True
+    scores = [option["score"] for option in out["options"]]
+    assert scores == sorted(scores, reverse=True)
+    for option in out["options"]:
+        assert option["satisfies"] == {"kcal": True, "protein": True, "fiber": True}
+        assert option["totals"]["protein_g"] >= 48
+        assert option["totals"]["fiber_g"] >= 11
+        assert 1 <= len(option["items"]) <= 3
+
+
+def test_nutrient_ceiling_is_named_but_never_offered_for_relaxation(server) -> None:
+    """Hard boundary: the upper intake level is never the constraint that gets relaxed.
+
+    It can be identified as what blocks the plan — that is useful — but offering to raise
+    it would make the tool suggest exceeding a published limit.
+    """
+    candidates = [
+        _pantry_candidate("Cheese, cottage, lowfat, 2% milkfat", 50, 400, 25, micros_per_100g=MAGNESIUM(8)),
+        _pantry_candidate("Oats", 25, 200, 25, micros_per_100g=MAGNESIUM(177)),
+        _pantry_candidate("Nuts, almonds", 25, 100, 25, micros_per_100g=MAGNESIUM(270)),
+        _pantry_candidate("Bananas, raw", 50, 200, 25, micros_per_100g=MAGNESIUM(27)),
+    ]
+    constraint = {
+        "code": "DO_NOT_INCREASE_NUTRIENT",
+        "nutrient": "magnesium",
+        "basis": "as_nutrient",
+        "severity": "high",
+    }
+    gap = {
+        "kcal_max": 700, "protein_g_min": 48, "fiber_g_min": 11,
+        "nutrient_ceilings": [
+            {"nutrient": "magnesium", "basis": "as_nutrient", "headroom_amount": 20, "unit": "mg"}
+        ],
+    }
+
+    err, blocked = call(server, "plan_gap_closing_intake", {
+        "gap": gap, "candidates": candidates, "constraints": [constraint],
+    })
+    assert not err
+    assert blocked["feasible"] is False
+    assert blocked["infeasibility"]["binding_constraint"] == "NUTRIENT_CEILING"
+    offered = {r["constraint"] for r in blocked["infeasibility"]["relaxation_suggestions"]}
+    assert not [c for c in offered if "ceiling" in c or "nutrient" in c], (
+        "the upper intake level must never appear as something to relax"
+    )
+
+    # And the ceiling really is what blocks it: without the constraint, the same gap solves.
+    _, unblocked = call(server, "plan_gap_closing_intake", {"gap": gap, "candidates": candidates})
+    assert unblocked["feasible"] is True
+
+
+def test_every_constraint_code_excludes_at_least_one_candidate(server, pantry) -> None:
+    """T28's acceptance criterion: a code that can never bite is a code that lies."""
+    slotted = [
+        _pantry_candidate("Cheese, cottage, lowfat, 2% milkfat", 50, 400, 25, slot_hhmm="08:30"),
+        _pantry_candidate("Oats", 25, 200, 25, slot_hhmm="13:00"),
+    ]
+    gap = {"kcal_max": 520, "protein_g_min": 48}
+
+    _, baseline = call(server, "plan_gap_closing_intake", {"gap": gap, "candidates": slotted})
+    _, avoided = call(server, "plan_gap_closing_intake", {
+        "gap": gap, "candidates": slotted,
+        "constraints": [{"code": "AVOID_IN_SLOT", "slot_hhmm": "08:30", "severity": "low"}],
+    })
+    assert avoided["search"]["candidates_considered"] < baseline["search"]["candidates_considered"]
+
+    _, excluded = call(server, "plan_gap_closing_intake", {
+        "gap": gap, "candidates": pantry,
+        "constraints": [{"code": "EXCLUDE_ITEM", "item_id": pantry[0]["id"], "severity": "medium"}],
+    })
+    assert excluded["search"]["candidates_considered"] == len(pantry) - 1
+
+
+def test_exclusions_removing_everything_is_computed_not_failed(server, pantry) -> None:
+    err, out = call(server, "plan_gap_closing_intake", {
+        "gap": {"kcal_max": 520, "protein_g_min": 48},
+        "candidates": pantry,
+        "exclusions": [c["id"] for c in pantry],
+    })
+    assert not err, "EMPTY_CANDIDATE_SET was removed from the error list for this reason"
+    assert out["infeasibility"]["binding_constraint"] == "EXCLUSIONS_TOO_BROAD"
+
+
+PLANNER_REFUSALS = [
+    (
+        "protein floor unreachable at any mass",
+        {"gap": {"kcal_max": 2000, "protein_g_min": 500}},
+    ),
+    (
+        "nutrient constraint with no matching ceiling row",
+        {
+            "gap": {"kcal_max": 700, "protein_g_min": 48},
+            "constraints": [{
+                "code": "DO_NOT_INCREASE_NUTRIENT", "nutrient": "magnesium",
+                "basis": "as_nutrient", "severity": "high",
+            }],
+        },
+    ),
+    (
+        "slot constraint with no slotted candidate",
+        {
+            "gap": {"kcal_max": 700, "protein_g_min": 48},
+            "constraints": [{"code": "AVOID_IN_SLOT", "slot_hhmm": "08:30", "severity": "low"}],
+        },
+    ),
+]
+
+
+@pytest.mark.parametrize("label,extra", PLANNER_REFUSALS, ids=[c[0] for c in PLANNER_REFUSALS])
+def test_planner_refuses_what_it_cannot_compute(server, pantry, label: str, extra: dict) -> None:
+    """These are failures, not empty results: the caller asked for something unanswerable."""
+    err, _ = call(server, "plan_gap_closing_intake", {"candidates": pantry, **extra})
+    assert err, label
