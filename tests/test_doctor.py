@@ -13,6 +13,7 @@ the one that drifted would be the one nobody ran.
 from __future__ import annotations
 
 import asyncio
+import json
 import ssl
 
 from agent.connections import DEFAULT_NUTRILOG_URL, nutrilog_spec, obsidian_spec
@@ -230,18 +231,44 @@ def test_a_divergent_vault_copy_is_named_rather_than_left_silent() -> None:
     and clears nothing. The reset that was supposed to undo a rehearsal is a no-op, and it
     reads as success. Matching paths cannot catch it; only content can.
     """
-    from agent.doctor import _same_copy
-    from agent.read_day import PROFILE_NOTE
-    from agent.reset_state import VAULT
+    from agent.doctor import _local_notes, _same_copy
 
-    local = (VAULT / PROFILE_NOTE).read_text(encoding="utf-8")
+    notes = dict(_local_notes())
+    assert notes, "the committed demo vault has notes to compare"
+    assert not any("pristine" in path for path in notes), "pristine is the reset source"
+    assert any(path.startswith("daily/") for path in notes), (
+        "the daily notes are the ones a run mutates, so they are the ones that must be checked"
+    )
 
-    agrees = _same_copy(local, 6)
+    class _Block:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+    class _Session:
+        """Serves this checkout's notes, optionally corrupting one of them."""
+
+        def __init__(self, corrupt: str | None = None) -> None:
+            self.corrupt = corrupt
+
+        async def call_tool(self, name, arguments):  # noqa: ANN001
+            assert name == "vault_read"
+            path = arguments["path"]
+            body = notes[path] + ("\nrehearsal residue\n" if path == self.corrupt else "")
+            payload = json.dumps({"content": body})
+            return type("R", (), {"content": [_Block(payload)]})()
+
+    agrees = asyncio.run(_same_copy(_Session(), 6))
     assert "DIFFERENT" not in agrees
+    assert "byte for byte" in agrees
 
-    diverged = _same_copy(local + "\n| `weight_kg` | 91 |\n", 6)
+    a_daily = next(path for path in notes if path.startswith("daily/"))
+    diverged = asyncio.run(_same_copy(_Session(corrupt=a_daily), 6))
     assert "DIFFERENT copy of demo-vault" in diverged
-    assert "reset is a no-op" in diverged
+    assert a_daily in diverged, "the divergence names the note, not just the condition"
 
-    # Inconclusive is silent: a probe that could not read must not accuse anyone.
-    assert "DIFFERENT" not in _same_copy(None, 6)
+    # Inconclusive is silent: a probe that cannot read must not accuse anyone.
+    class _Unreadable(_Session):
+        async def call_tool(self, name, arguments):  # noqa: ANN001, ARG002
+            raise RuntimeError("nope")
+
+    assert "DIFFERENT" not in asyncio.run(_same_copy(_Unreadable(), 6))

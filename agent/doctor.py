@@ -110,7 +110,7 @@ async def _probe_vault(session) -> str:
         return f"could not list the vault root: {type(error).__name__}: {error}"[:150]
 
     if not missing:
-        return _same_copy(await _served_note(session, PROFILE_NOTE), len(entries))
+        return await _same_copy(session, len(entries))
     return (
         f"MISSING from the vault root: {', '.join(missing)} — Obsidian is serving a vault "
         f"that is not this repository's demo-vault/ ({len(entries)} entries found). Open "
@@ -128,32 +128,57 @@ async def _served_note(session, path: str) -> str | None:
         return None
 
 
-def _same_copy(served: str | None, entry_count: int) -> str:
+def _local_notes() -> list[tuple[str, str]]:
+    """Every note this checkout's vault holds, as (vault-relative path, content).
+
+    Discovered from the filesystem rather than listed: a literal `daily/2026-08-23.md` here
+    would put a demo date into a condition, which is the one thing the repo forbids outright.
+    `pristine/` is skipped — it is the reset source, not part of the served vault.
+    """
+    from agent.reset_state import PRISTINE, VAULT
+
+    out: list[tuple[str, str]] = []
+    for path in sorted(VAULT.rglob("*.md")):
+        if PRISTINE in path.parents or path == PRISTINE:
+            continue
+        out.append((path.relative_to(VAULT).as_posix(), path.read_text(encoding="utf-8")))
+    return out
+
+
+async def _same_copy(session, entry_count: int) -> str:
     """Is the vault Obsidian serves the same DIRECTORY as this checkout, or just a twin?
 
-    The paths matching is not enough. Two clones of this repository have identical vaults, so
-    a run started in checkout B writes through Obsidian into checkout A, and `make reset-state`
-    in B then reports «restored 0 notes, already identical» and clears nothing — a no-op that
-    reads as success. That is how a rehearsal survives the reset that was supposed to undo it.
+    Matching paths are not enough. Two clones of this repository have byte-identical vaults,
+    so a run started in checkout B writes through Obsidian into checkout A, and
+    `make reset-state` in B then reports «restored 0 notes, already identical» and clears
+    nothing — a no-op that reads as success. That is how a rehearsal survives the reset that
+    was supposed to undo it, which is the single thing `make reset-state` exists to prevent.
 
-    Content is the only discriminator available: the plugin exposes no vault path. Identical
-    content is inconclusive and stays silent, which is fine — while the copies agree, writing
-    to either is the same act. The moment one diverges, this says so.
+    Content is the only discriminator: the plugin exposes no vault path. So every note is
+    compared, not just one — the notes a run actually mutates are the daily ones, and a check
+    that only looked at `profile.md` would stay silent through exactly the divergence it is
+    meant to catch. Identical content is inconclusive and stays silent, correctly: while the
+    copies agree, writing to either is the same act.
     """
-    from agent.read_day import PROFILE_NOTE
-    from agent.reset_state import VAULT
-
     fine = f"all four paths the agent reads are at the vault root ({entry_count} entries)"
-    local = VAULT / PROFILE_NOTE
-    if served is None or not local.exists():
+    local = _local_notes()
+    if not local:
         return fine
-    if served.strip() == local.read_text(encoding="utf-8").strip():
-        return fine
-    return (
-        f"{fine}, but {PROFILE_NOTE} as served differs from {local} — Obsidian has a "
-        "DIFFERENT copy of demo-vault open. Runs will write there while `make reset-state` "
-        "clears here, so the reset is a no-op. Use one checkout, or open this one's vault."
-    )
+
+    compared = 0
+    for rel, content in local:
+        served = await _served_note(session, rel)
+        if served is None:
+            continue
+        compared += 1
+        if served.strip() != content.strip():
+            return (
+                f"{fine}, but {rel} as served differs from this checkout's copy — Obsidian "
+                "has a DIFFERENT copy of demo-vault open. Runs write there while "
+                "`make reset-state` clears here, so the reset is a no-op. Work from one "
+                "checkout, or open this one's demo-vault/ as the vault."
+            )
+    return f"{fine}; {compared} note(s) match this checkout byte for byte"
 
 
 async def probe(spec: ConnectionSpec) -> ConnectionReport:

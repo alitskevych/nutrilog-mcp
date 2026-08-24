@@ -127,7 +127,8 @@ make doctor     # термінал 2
 [OK  ] Obsidian — Local REST API with MCP
          revision   2025-11-25  via initialize handshake (legacy)
          tools      16, 0 with an output schema
-         vault      all four paths the agent reads are at the vault root (6 entries)
+         vault      all four paths the agent reads are at the vault root (6 entries);
+                    7 note(s) match this checkout byte for byte
 [OK  ] nutrilog-mcp — custom server
          revision   2026-07-28  via server/discover
          tools      4, 4 with an output schema
@@ -239,9 +240,10 @@ make reset-state
 ⚠️ **Один чекаут.** Агент пише **через Obsidian** у той vault, який Obsidian відкрив, а
 `make reset-state` відновлює копію в **поточному** каталозі. Якщо репозиторій склонований
 двічі, це різні каталоги: прогін із клону B змінює vault клону A, а `reset-state` у B
-повідомляє «restored 0 note(s) — already identical» і не чистить нічого. `make doctor`
-порівнює зміст `profile.md`, як його віддає конекція, з файлом у цьому чекауті, і називає
-розбіжність прямо.
+повідомляє «restored 0 note(s) — already identical» і не чистить нічого — тобто скидання,
+яке існує саме для того, щоб скасувати репетицію, тихо не робить нічого. `make doctor`
+читає кожну нотатку через конекцію й порівнює з копією в цьому чекауті: рядок `vault` каже
+або «N note(s) match this checkout byte for byte», або називає першу розбіжну нотатку.
 
 ---
 
