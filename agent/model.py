@@ -348,5 +348,24 @@ def from_env(env: dict[str, str] | None = None) -> Model:
         model=model,
         api_key=key,
         base_url=env.get("OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1",
-        temperature=float(env.get("LLM_TEMPERATURE", "0") or 0),
+        temperature=_temperature(env.get("LLM_TEMPERATURE")),
     )
+
+
+def _temperature(raw: str | None) -> float:
+    """Parse the temperature, and say which variable is wrong when it is wrong.
+
+    A bare `ValueError: could not convert string to float: 'zero'` names neither the variable
+    nor the file it came from, and it arrives before anything else has run — the worst place
+    to have to guess. Not defaulted silently either: a typo in a sampling parameter changes
+    every model answer downstream, so it is worth stopping for.
+    """
+    if raw is None or raw == "":
+        return 0.0
+    try:
+        return float(raw)
+    except ValueError:
+        raise ValueError(
+            f"LLM_TEMPERATURE in .env is {raw!r}, which is not a number. "
+            "Leave it unset for 0."
+        ) from None

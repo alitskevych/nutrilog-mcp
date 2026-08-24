@@ -3,9 +3,10 @@
 Started as its own command, in its own terminal, against servers that are already
 listening:
 
-    make server                 # terminal 1
-    make doctor                 # terminal 2 — both connections plus the model path
-    make agent DAY=2026-08-23   # terminal 2 — one run
+    make server                    # terminal 1
+    make doctor                    # terminal 2 — both connections, the model path, the install
+    make read-day DAY=2026-08-23   # terminal 2 — stage one alone, the Obsidian side in isolation
+    make agent DAY=2026-08-23      # terminal 2 — one full run
 
 Branches in the run are conditional edges on tool output, not model decisions — see
 `agent/graph.py`. With no model configured the graph runs against a deterministic stand-in,
@@ -44,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--date", help="day to run, YYYY-MM-DD")
     parser.add_argument(
+        "--read-day",
+        action="store_true",
+        help="stage one only: gather the day's inputs through the Obsidian connection and print "
+        "what came from which note, then stop. Touches neither the custom server nor the vault.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="print the verdict diff instead of writing it — the honest answer to 'identify a side effect'",
@@ -65,11 +72,50 @@ def main(argv: list[str] | None = None) -> int:
         print(text)
         return code
 
+    if args.date and args.read_day:
+        return _read_only(args)
+
     if args.date:
         return _run(args)
 
-    parser.error("nothing to do: pass --doctor to check the connections, or --date to run a day.")
+    parser.error(
+        "nothing to do: pass --doctor to check the connections, or --date to run a day "
+        "(add --read-day to stop after gathering the inputs)."
+    )
     return 2
+
+
+def _read_only(args) -> int:
+    """Stage one on its own, so «what did the approved server actually give us» is answerable.
+
+    Worth its own entry point during a defence: it is the only command that shows the
+    Obsidian side in isolation, with nothing from the custom server mixed into the output.
+    """
+    import asyncio as _asyncio
+
+    from agent.connections import HttpTrace, obsidian_spec, open_session
+    from agent.failures import AgentAborted, classify, describe, leaves, render as render_failure
+    from agent.read_day import read_day, render
+
+    async def gather() -> int:
+        trace = HttpTrace()
+        try:
+            async with open_session(obsidian_spec(_env()), trace) as (obsidian, _):
+                inputs = await read_day(
+                    obsidian, args.date, profile_note=args.profile_note, trace=trace
+                )
+        except BaseException as error:  # noqa: BLE001 — a traceback is not an answer
+            aborted = next(
+                (leaf for leaf in leaves(error) if isinstance(leaf, AgentAborted)), None
+            )
+            spec = aborted.spec if aborted else classify(error, hint=trace.hint())
+            detail = aborted.detail if aborted else describe(error)
+            print(render_failure(spec, detail, stage=f"reading inputs for {args.date}"))
+            return spec.exit_code
+        print(render(inputs))
+        return 0
+
+    return _asyncio.run(gather())
 
 
 def _run(args) -> int:

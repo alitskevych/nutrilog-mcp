@@ -339,7 +339,7 @@ dl{margin:0}
 
   <p>Дві особливості, які варто знати <em>до</em> того, як витратиш вечір на дебаг:</p>
   <ul class="bare">
-    <li><strong>Самопідписаний сертифікат</strong> на <code>https://127.0.0.1:27124</code> — більшість MCP-клієнтів відкидають його за замовчуванням, і це виглядає як «сервер лежить». Або довір сертифікат із <code>/obsidian-local-rest-api.crt</code> (<code>NODE_EXTRA_CA_CERTS</code> для Node-клієнта), або ввімкни plain-HTTP на <code>27123</code> — для localhost-демо прийнятно, але зазнач у README, що це знімає шифрування транспорту, тоді як API-ключ усе одно йде в <code>Authorization</code>.</li>
+    <li><strong>Самопідписаний сертифікат</strong> на <code>https://127.0.0.1:27124</code> — більшість MCP-клієнтів відкидають його за замовчуванням, і це виглядає як «сервер лежить». Довір сертифікат: він забирається одним запитом із самого плагіна — <code>curl -sk https://127.0.0.1:27124/obsidian-local-rest-api.crt -o certs/obsidian-local-rest-api.crt</code> — і далі <code>SSL_CERT_FILE</code> вказує на нього. Змінна саме ця, бо клієнт тут <strong>Python</strong>; <code>NODE_EXTRA_CA_CERTS</code> — це Node.js і в цьому пайплайні не робить нічого. Plain-HTTP на <code>27123</code> — не фолбек, який просто працює: неencrypted-сервер плагіна вимкнений за замовчуванням і його треба ввімкнути окремо, і тоді API-ключ усе одно йде в <code>Authorization</code>, тільки вже без шифрування транспорту.</li>
     <li><strong>Сервер сесійний</strong>: читає заголовок <code>mcp-session-id</code> і мінтить id через <code>StreamableHTTPServerTransport({sessionIdGenerator})</code> на SDK 1.30.0. Протокольні сесії й цей заголовок <em>прибрані</em> в ревізії 2026-07-28. Не приховуй розбіжність — назви епоху: сервер реалізує Streamable HTTP ревізій 2025-03-26…2025-11-25, клієнт відповідно домовляється про старішу версію. Так суперечність стає доказом того, що ти читав специфікацію.</li>
     <li><strong>Жодного <code>outputSchema</code></strong> і <code>structuredContent</code> — нуль згадок у <code>src/mcpHandler.ts</code>, усі результати це один JSON-рядок у текстовому блоці. Тому вимогу структурованого виходу закриває <em>твій</em> сервер, а про Obsidian напиши прямо, що він її не реалізує, з посиланням на файл. Показати, що перевірив, коштує дешевше, ніж заявити можливість, якої немає.</li>
   </ul>
@@ -426,32 +426,86 @@ dl{margin:0}
 <section id="s3">
   <div class="shead"><div class="snum">§ 03</div><h2>Архітектура і межі</h2></div>
 
+  <div class="callout ok">
+    <div class="ctitle">Це вже не план, а дерево — 97 відслідковуваних файлів на 24.08</div>
+    <p>Розділ був списком того, що <em>мало</em> з'явитись, і розійшовся з реальністю в шести місцях (<code>off_client.py</code>, <code>transport.py</code>, <code>agent/prompts/</code>, <code>--assume-no</code>, чотири неіснуючі тести, <code>record-fixtures</code>). Нижче — те, що справді комітиться; чого немає, названо прямо в кінці.</p>
+  </div>
   <pre class="tree">
-       ти (телефон, диктовка)
-              │
-              ▼
-      ┌───────────────────┐
-      │  demo-vault/      │   daily notes · profile.md · pantry.md · supplements.md
-      │  (синтетична      │◄──── агент дописує ТІЛЬКИ блок між маркерами
-      │   персона)        │
-      └─────────┬─────────┘
-                │  Obsidian «Local REST API with MCP» v5.1.0
-                │  Streamable HTTP · https://127.0.0.1:27124/mcp/
-                ▼
-      ┌───────────────────────────────────────────┐
-      │  агент (CLI)                              │
-      │  MCP-клієнт × 2 · цикл LLM · ліміт 2 іт.  │
-      └─────────┬─────────────────────────────────┘
-                │  Streamable HTTP · http://127.0.0.1:8931/mcp
-                │  (окремий термінал, живе сам)
-                ▼
-      ┌───────────────────────────────────────────┐
-      │  nutrilog-mcp  ·  4 туліси                │
-      └─────────┬─────────────────────────────────┘
-                ▼
-      office_catalog · usda_local · nih_dri_ul · whoop_csv
-      portion_table · off_live (мережа) · ledger.sqlite
+nutrilog-mcp/
+├── README.md                      клон у чистий каталог → повне демо лише за README
+├── DEFENCE.md                     хронометрований чекліст, 9 пунктів демо, 5 команд
+├── DESIGN_RATIONALE.md            4 підпитання Submission item 6 + limitations
+├── CLAUDE.md                      верифіковані факти · 12 жорстких меж · чого не робити
+├── TASKS.md                       задачі в порядку «бали / година»
+├── docs/
+│   ├── ASSIGNMENT.md              умови завдання дослівно, джерело істини
+│   ├── SPEC.html                  цей документ
+│   ├── tools.md                   ГЕНЕРУЄТЬСЯ: `make gen-docs` з живого list_tools
+│   ├── tools_prose.toml           прозові рядки для генератора (не генеруються)
+│   ├── tools_schemas.json         сирі inputSchema/outputSchema чотирьох туліс
+│   ├── obsidian_contract.md       8 рядків × 2 туліси, заповнено з дампів поруч
+│   ├── obsidian_raw_tools_list.json   16 туліс, 0 з outputSchema — Authorization вирізано
+│   ├── obsidian_raw_call_read.json    сира пара JSON-RPC: vault_read
+│   ├── obsidian_raw_call_write.json   сира пара JSON-RPC: vault_patch
+│   └── errors.md                  таблиця кодів × клас (збій / деградація / порожній успіх)
+├── server/                        ← окремий процес, слухає ще до того, як існує агент
+│   ├── __main__.py                uvicorn :8931, stateless_http, --list-tools
+│   ├── tools/                     resolve_food · energy_model · supplements · planner
+│   ├── schemas/                   Pydantic на вхід І вихід → inputSchema + outputSchema
+│   │                              common.py тримає Basis / Pool / UlScope / Nutrient
+│   ├── sources/loaders.py         ЄДИНИЙ шлях читання датасетів; None ≠ 0.0
+│   └── ledger.py                  SQLite: aliases (пишеться), day_entries (лише з persist)
+├── agent/
+│   ├── __main__.py                --doctor/--list-tools · --date · --read-day · --dry-run
+│   │                              · --verbose · --profile-note
+│   ├── connections.py             клієнт обох конекцій; negotiate_auto, HttpTrace
+│   ├── graph.py                   7 вузлів, 6 умовних переходів, ліміти 2 і 2
+│   ├── run.py                     read → graph → write, кожен етап зі своїм фейлом
+│   ├── model.py                   Protocol · StubModel · OpenRouterModel · from_env
+│   ├── doctor.py                  4 блоки: 2 конекції + провайдер + власні залежності
+│   ├── failures.py                таксономія фейлів + коди виходу, одна на весь проєкт
+│   ├── read_day.py                етап 1: збір входів із vault, правило обриву
+│   ├── verdict_writer.py          vault_patch під заголовок Вердикт, ifMatch
+│   ├── reset_state.py             pristine → demo-vault, знести ledger
+│   ├── demo.py                    скриптований прогін механіки (НЕ агентний флоу)
+│   ├── capture_contract.py        сирі пари JSON-RPC → docs/obsidian_raw_*.json
+│   └── gen_tools_doc.py           docs/tools.md із живого сервера
+│   (конфіг-файла MCP НЕМА: усе з env, тому пастка «закомітили конфіг» неможлива)
+├── data/                          усе похідне ЗАКОМІЧЕНЕ — `make data` не крок установки
+│   ├── nih_dri_ul.json            792 рядки зі скрейпера NASEM Appendix J, провенанс × 3
+│   ├── scrape_nasem_appj.py       NCBI Bookshelf NBK545442, таблиці appJ_tab8/appJ_tab9
+│   ├── usda_sr_legacy/            subset.json + build_subset.py + NOTICE (public domain)
+│   ├── office_catalog.json        склад у грамах; ширший за демо-дні
+│   ├── portion_table.json         + build_portion_table.py
+│   ├── supplements.json           склад з етикеток + demo_stack
+│   ├── validate_catalog.py        · validate_supplement_stack.py — інваріанти даних
+│   ├── whoop/
+│   │   ├── generate_synthetic.py  seed → 4 CSV, 2026-07-18…08-24
+│   │   ├── synthetic_physiological_cycles.csv  + sleeps · workouts · journal_entries
+│   │   ├── schema_manifest.json   схема реального експорту БЕЗ персональних значень
+│   │   └── capture_schema.py      --verify: свіжий експорт проти маніфесту
+│   └── private/                   .gitignore — реальний експорт, якщо користуєшся сам
+├── demo-vault/                    ← синтетична персона; ЦЕ й має бути відкритий vault
+│   ├── profile.md  pantry.md  supplements.md  profile-incomplete.md
+│   ├── daily/ 2026-08-22.md  2026-08-23.md  2026-08-24.md   (з порожнім `## Вердикт`)
+│   └── pristine/                  еталон, з якого відновлює `make reset-state`
+├── tests/                         14 файлів, 272 тести, не потребують ні сервера, ні vault
+├── .env.example                   тільки плейсхолдери; SSL_CERT_FILE, ключі, порти
+├── Makefile                       help (дефолт) · server · agent · doctor · reset-state · demo
+└── uv.lock                        піни колес Python (НЕ плагіна — той пінить README)
   </pre>
+
+  <h3>Чого в дереві немає — і це навмисно</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Відсутнє</th><th>Чому</th></tr></thead>
+      <tbody>
+        <tr><td class="k"><code>server/sources/off_client.py</code>, <code>transport.py</code>, <code>data/off/</code></td><td>Клієнт Open Food Facts не реалізований (T29). <code>off_live</code> лишається <strong>оголошеним</strong> джерелом у контракті <code>resolve_food_entries</code> і деградує документованим <code>SOURCE_UNAVAILABLE</code> — це порожній успіх із названою причиною, а не тиха відсутність. Разом із ним немає ні фікстур, ні <code>test_parity.py</code>, ні цілі <code>record-fixtures</code>, ні змінних <code>OFF_MODE</code>/<code>OFF_USER_AGENT</code>: конфіг, який нічого не робить, — це та сама пастка «виглядає як конфігурація».</td></tr>
+        <tr><td class="k"><code>agent/prompts/</code></td><td>Модель робить дві речі, і обидві — короткі виклики з <code>agent/model.py</code>. Каталог шаблонів на два промпти був би папкою заради папки.</td></tr>
+        <tr><td class="k"><code>--assume-no</code></td><td>Не існує. Гілку «не підтверджувати кандидата» дає сама стаб-модель, а не флаг.</td></tr>
+      </tbody>
+    </table>
+  </div>
 
   <h3>Межа, яку не можна розмити</h3>
   <div class="note">
@@ -1119,11 +1173,11 @@ nutrilog-mcp/
     <table>
       <thead><tr><th>Вимога</th><th>Реалізація</th></tr></thead>
       <tbody>
-        <tr><td class="k">Фікстури зберігають<br>звичайний шлях парсингу</td><td><strong>Шов на HTTP-клієнті</strong> (інжектований транспорт або VCR-касети), не гілка всередині туліса. Зберігаються сирі відповіді з заголовками й часом захвату. <code>test_parity.py</code> доводить ідентичність розібраного виходу live і replay. Це найважливіша деталь: якщо replay — це гілка, що підвантажує готовий об'єкт, вимога не виконана, навіть якщо назвати це парсером.</td></tr>
-        <tr><td class="k">Ліміти API</td><td>Клієнтський лімітер під <em>окремі</em> ліміти: 15 req/min на продукт, 10 req/min на пошук. Описовий User-Agent у формі <code>AppName/Version (email)</code> — OFF просить прямо. Backoff з повагою до 429/Retry-After, дисковий кеш (нуль повторних викликів між прогонами), обробка не-JSON тіл як retryable: сервіс віддає HTML «Page temporarily unavailable» навіть на легкому навантаженні. Живий шлях на демо — <strong>один</strong> навмисний лукап із таймаутом.</td></tr>
-        <tr><td class="k">Секрети</td><td>Реальна пастка не <code>.env</code>, а <strong>MCP-конфіг</strong>: ключ Obsidian зазвичай вставляють літералом у JSON, і цей файл комітять, бо він «виглядає як конфігурація». Інтерполяція <code>${OBSIDIAN_API_KEY}</code>, gitignore на будь-який конфіг, що може містити літерал, grep історії перед здачею. Ключ рано чи пізно потрапить у кадр — плануй ротацію в плагіні одразу після захисту, панель налаштувань тримай поза камерою.</td></tr>
+        <tr><td class="k">Фікстури зберігають<br>звичайний шлях парсингу</td><td><strong>Не реалізовано, і це названо.</strong> Задум був правильний — шов на HTTP-клієнті, не гілка всередині туліса, — але клієнта Open Food Facts немає (T29), тому немає ні касет, ні <code>test_parity.py</code>. Замість «офлайн-режиму, якого немає» контракт віддає <code>SOURCE_UNAVAILABLE</code>: запитане джерело оголошене, недоступне, і виклик каже це прямо. Що <em>справді</em> закриває відтворюваність — усі похідні датасети закомічені, тому демо не робить жодного мережевого запиту, крім двох локальних MCP-конекцій і (опційно) провайдера інференсу.</td></tr>
+        <tr><td class="k">Ліміти API</td><td>Не застосовується в цій збірці — живих викликів OFF немає. Ліміти лишаються у верифікованих фактах (<code>CLAUDE.md</code>) як умова, яку доведеться виконати, якщо клієнт з'явиться: 15 req/min на продукт, 10 req/min на пошук, описовий User-Agent <code>AppName/Version (email)</code>, backoff на 429/Retry-After, не-JSON тіло як retryable.</td></tr>
+        <tr><td class="k">Секрети</td><td>Дизайн пропонував інтерполяцію <code>${OBSIDIAN_API_KEY}</code> в MCP-конфізі. <strong>Шиплений варіант сильніший: конфіг-файла MCP не існує взагалі.</strong> Обидві конекції збираються з env у <code>agent/connections.py</code>, тому єдине, що тримає креденшел, — <code>.env</code> в ігнорі, і файла, який комітять «бо виглядає як конфігурація», просто немає — тест перевіряє, що він не з'явився. Друга пастка, дорожча: <code>demo-vault/.obsidian/</code>, де плагін персистить ключ і сертифікат при закоміченому vault. <code>tests/test_no_secrets.py</code> (37 перевірок) ганяється кожним <code>make test</code>: ігнори в обидві сторони, відслідковувані файли, історія коммітів, плейсхолдери в <code>.env.example</code>. Ключ рано чи пізно потрапить у кадр — ротація в плагіні одразу після захисту, панель налаштувань поза камерою.</td></tr>
         <tr><td class="k">Скидання стану</td><td><code>make reset-state</code> — чистить аліаси, ledger і відновлює три нотатки з pristine-копії. Без цього репетиція навчить систему фразувань, і на захисті гілка «спитати користувача» <em>не спрацює</em>, бо аліас уже збережений.</td></tr>
-        <tr><td class="k">Відтворюваність</td><td>Клонування в чистий каталог і прогін усього демо <strong>лише за README</strong>. Це єдина перевірка, яка ловить забуті передумови: плагін, порт, сертифікат, змінні, датасети, seeded ledger.</td></tr>
+        <tr><td class="k">Відтворюваність</td><td>Клонування в чистий каталог і прогін усього демо <strong>лише за README</strong>. Це єдина перевірка, яка ловить забуті передумови — і вона зловила чотири: голий <code>uv sync</code> не ставить <code>langgraph</code> (він за опційним екстра), сертифікат плагіна не може приїхати з клоном, <code>demo-vault/</code> мусить бути <em>відкритим у Obsidian</em> vault'ом, а <code>make doctor</code> виходив із кодом 1 на цілком правильній конфігурації. Усі чотири закриті в T40; доктор тепер має четвертий блок (власні залежності) і перевірку кореня vault.</td></tr>
       </tbody>
     </table>
   </div>

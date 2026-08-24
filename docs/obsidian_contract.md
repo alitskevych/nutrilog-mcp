@@ -62,7 +62,7 @@ that is not there.
 | Contract element | Content |
 |---|---|
 | **Name** | `vault_read` |
-| **Purpose** | Reads one note. The agent calls it four times per run — the day's journal, the profile, the pantry, the supplement stack — and every number in the verdict traces back to one of them. It is called first, before any tool on the custom server, because a failure here must abort the run rather than produce a verdict from nothing. |
+| **Purpose** | Reads one note. The agent calls it five times per run — the day's journal, the profile, the pantry, the supplement stack, and then once more with `targetType: heading` to read the verdict section it is about to replace — and every number in the verdict traces back to one of them. It is called first, before any tool on the custom server, because a failure here must abort the run rather than produce a verdict from nothing. |
 
 **Model-facing description** (verbatim from `tools/list`):
 
@@ -209,8 +209,9 @@ The approved repository is the MCP server itself — installed 5.1.0, serving `/
 Streamable HTTP from inside Obsidian, which is what makes "started independently of the
 agent" literally true. Sixteen tools, none declaring an output schema, so structured output
 is our server's job and we can point at the dump instead of claiming otherwise. The agent
-uses two of them: `vault_read` four times to gather everything a person wrote by hand, and
-`vault_patch` once to put the verdict back beside it. That write is the only thing in the
+uses three of them: `vault_read` five times, `vault_get_document_map` once to find the
+`Вердикт` heading and the version token that makes the write conditional, and `vault_patch`
+once to put the verdict back beside everything the person wrote by hand. That write is the only thing in the
 project that changes a human's file, so it is scoped to one heading, made conditional on the
 version we read, and idempotent on repeat — and `--dry-run` shows the diff rather than
 applying it. Four failures of this connection are handled with distinct exit codes, and each

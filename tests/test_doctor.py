@@ -19,12 +19,19 @@ from agent.connections import DEFAULT_NUTRILOG_URL, nutrilog_spec, obsidian_spec
 from agent.doctor import (
     DOWN,
     OK,
+    STUB,
     ConnectionReport,
+    ImportsReport,
     InferenceReport,
     ToolReport,
+    probe_imports,
     probe_inference,
     render,
 )
+
+# The fourth block of the report, in its healthy state. Named once so the render tests read
+# as tests of what they are about.
+IMPORTS_OK = ImportsReport(OK, "graph and both MCP clients import")
 
 
 def _grouped(inner: BaseException) -> BaseException:
@@ -39,7 +46,7 @@ def test_placeholder_inference_config_is_reported_and_never_sent() -> None:
         "OPENROUTER_API_KEY": "replace-me",
         "LLM_MODEL": "replace-me",
     }))
-    assert report.status == DOWN
+    assert report.status == STUB
     assert report.key_present is False
     assert "OPENROUTER_API_KEY" in report.detail
     assert "LLM_MODEL" in report.detail
@@ -47,8 +54,28 @@ def test_placeholder_inference_config_is_reported_and_never_sent() -> None:
 
 def test_missing_inference_config_is_reported() -> None:
     report = asyncio.run(probe_inference({}))
-    assert report.status == DOWN
+    assert report.status == STUB
     assert "not configured" in report.detail
+
+
+def test_an_unconfigured_provider_does_not_fail_the_exit_code() -> None:
+    """`make doctor` on the configuration the README prescribes must exit 0.
+
+    It used to exit 1, because an unconfigured provider counted as a down connection — so the
+    first thing a correctly set-up stranger saw was `make: *** [doctor] Error 1`, which reads
+    as a broken install. A provider that is configured and then unreachable is still a
+    failure; a provider deliberately left out is not.
+    """
+    from agent.doctor import ImportsReport, probe_imports
+
+    up = ConnectionReport(
+        nutrilog_spec({}), OK, "2026-07-28", "server/discover",
+        [ToolReport("t", "s", True)],
+    )
+    stub = asyncio.run(probe_inference({}))
+    text = render([up], stub, ImportsReport(OK, "fine"))
+    assert "[STUB]" in text
+    assert probe_imports().status == OK
 
 
 def test_obsidian_spec_warns_when_https_has_no_trust_anchor() -> None:
@@ -81,7 +108,7 @@ def test_render_survives_a_down_connection_and_still_reports_the_other() -> None
         "server/discover",
         [ToolReport("resolve_food_entries", "Resolves free-text food log lines", True)],
     )
-    text = render([down, up], InferenceReport("https://x/v1", "m", True, OK, "fine"))
+    text = render([down, up], InferenceReport("https://x/v1", "m", True, OK, "fine"), IMPORTS_OK)
 
     assert "[DOWN]" in text and "[OK  ]" in text
     assert "nothing is listening" in text
@@ -101,7 +128,7 @@ def test_render_names_tools_missing_an_output_schema() -> None:
             ToolReport("undeclared", "has none", False),
         ],
     )
-    text = render([up], InferenceReport("https://x/v1", "m", True, OK, "fine"))
+    text = render([up], InferenceReport("https://x/v1", "m", True, OK, "fine"), IMPORTS_OK)
     assert "MISSING output schema: undeclared" in text
 
 
@@ -112,6 +139,84 @@ def test_render_never_prints_the_api_key() -> None:
     text = render(
         [ConnectionReport(spec, DOWN, failure="nope")],
         InferenceReport("https://x/v1", "m", True, OK, "fine"),
+        IMPORTS_OK,
     )
     assert secret not in text
     assert "64 chars" in text, "the length is useful, the value is not"
+
+
+# ─── the two blocks that report the checkout rather than the network ──────────
+
+
+def test_missing_agent_extras_are_reported_with_the_command_that_fixes_them() -> None:
+    """The first failure a stranger following the README hits, if the README is wrong.
+
+    `langgraph` and `langchain-openai` sit under `[project.optional-dependencies] agent`, so a
+    bare `uv sync` installs the server and not the agent, and `make agent` then dies in an
+    import three frames deep — outside the failure taxonomy entirely. Doctor is where that
+    belongs, and the message has to carry the command, not just the diagnosis.
+    """
+    report = probe_imports("agent.a_module_that_is_not_installed")
+    assert report.status == DOWN
+    assert "uv sync --all-extras" in report.detail
+
+
+def test_the_agent_dependency_block_is_healthy_in_this_checkout() -> None:
+    assert probe_imports().status == OK
+
+
+def test_an_unconfigured_provider_says_the_stub_takes_over() -> None:
+    """The message used to read «the agent loop cannot run», and the code says otherwise.
+
+    `from_env` falls back to the StubModel deliberately, so the flow runs and every branch
+    still fires with no provider at all. A diagnostic that tells a stranger they are blocked
+    when they are not is worse than no diagnostic: it stops them at the setup step that does
+    not need finishing.
+    """
+    from agent.model import StubModel, from_env
+
+    env = {"OPENROUTER_API_KEY": "replace-me", "LLM_MODEL": "replace-me"}
+    report = asyncio.run(probe_inference(env))
+    assert report.status == STUB, "unconfigured, but not a failure — the stub takes over"
+    assert "cannot run" not in report.detail
+    assert "StubModel" in report.detail
+    assert isinstance(from_env(env), StubModel), "the claim in the detail, asserted"
+
+
+def test_the_vault_probe_names_the_wrong_vault_rather_than_the_missing_note() -> None:
+    """The setup failure that looks like success: right plugin, right key, wrong vault.
+
+    The plugin serves whichever vault Obsidian has open, and every path the agent uses is
+    vault-root-relative — so a green connection with sixteen tools can still be pointed at
+    somebody's notes app. The first read then fails as OBSIDIAN_NOTE_NOT_FOUND, which is true
+    and useless. The probe answers the real question before the run starts.
+    """
+    from agent.doctor import _probe_vault
+
+    class _Block:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+    class _Session:
+        def __init__(self, payload: str) -> None:
+            self._payload = payload
+
+        async def call_tool(self, name, arguments):  # noqa: ANN001, ARG002
+            assert name == "vault_list"
+            return type("R", (), {"content": [_Block(self._payload)]})()
+
+    right = asyncio.run(_probe_vault(_Session(
+        '{"files": ["daily/", "pantry.md", "profile.md", "supplements.md"]}'
+    )))
+    assert "all four paths" in right
+
+    wrong = asyncio.run(_probe_vault(_Session('{"files": ["Inbox.md", "Projects/"]}')))
+    assert "MISSING" in wrong
+    assert "demo-vault" in wrong
+
+    # A diagnostic must not invent a failure out of its own parsing.
+    class _Broken(_Session):
+        async def call_tool(self, name, arguments):  # noqa: ANN001, ARG002
+            raise RuntimeError("boom")
+
+    assert "could not list" in asyncio.run(_probe_vault(_Broken("")))

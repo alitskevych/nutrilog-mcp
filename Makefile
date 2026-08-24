@@ -1,5 +1,23 @@
 # Two separate start commands, on purpose — see README.
-.PHONY: server agent agent-dry agent-verbose doctor list-tools read-day capture-obsidian gen-docs reset-state demo demo-dry secret-sweep record-fixtures test data data-refetch whoop-verify
+#
+# `make` with no target prints the list rather than starting a server. The first target used
+# to be `server`, so a bare `make` bound port 8931 — a surprise for anyone who types `make`
+# to see what a repository offers, and one that then makes `make server` fail as a port clash.
+#
+# Flags cannot be appended to these targets: `make agent DAY=x --dry-run` hands `--dry-run`
+# to make, not to the agent, and make quietly does nothing. That is why the variants exist as
+# their own targets, and why anything rarer goes through `uv run python -m agent …` directly.
+.DEFAULT_GOAL := help
+.PHONY: help server agent agent-dry agent-verbose doctor list-tools read-day capture-obsidian gen-docs reset-state demo demo-dry secret-sweep test data data-refetch whoop-verify
+
+help:                         ## this list
+	@grep -hE '^[a-z-]+:.*?##' $(MAKEFILE_LIST) \
+	  | sed -e 's/:.*##/·/' \
+	  | awk -F'·' '{printf "  \033[1m%-16s\033[0m %s\n", $$1, $$2}'
+	@echo ""
+	@echo "  Two terminals: 'make server' in one, everything else in the other."
+	@echo "  DAY is one of 2026-08-22 (clean), 2026-08-23 (dirty), 2026-08-24 (over budget)."
+	@echo "  Setup, in order, is in README.md; the demo script is in DEFENCE.md."
 
 server:                       ## terminal 1: the custom MCP server, listening before the agent exists
 	uv run python -m server
@@ -16,11 +34,11 @@ agent-dry:                    ## the same, printing the verdict diff instead of 
 agent-verbose:                ## the same, plus the raw tool output for every stage
 	uv run python -m agent --date $(DAY) --verbose
 
-doctor:                       ## both MCP connections + inference provider, one screenful
+doctor:                       ## both MCP connections, the model path and the install, one screenful
 	uv run python -m agent --doctor
 
-read-day:                     ## stage one: gather the day's inputs from the vault (DAY=YYYY-MM-DD)
-	uv run python -m agent --date $(DAY)
+read-day:                     ## stage one only: gather the day's inputs from the vault (DAY=YYYY-MM-DD)
+	uv run python -m agent --date $(DAY) --read-day
 
 capture-obsidian:             ## re-capture the Obsidian contract artifacts from the live connection
 	uv run python -m agent.capture_contract
@@ -28,7 +46,7 @@ capture-obsidian:             ## re-capture the Obsidian contract artifacts from
 gen-docs:                     ## regenerate docs/tools.md from the running custom server
 	uv run python -m agent.gen_tools_doc
 
-test:
+test:                         ## the whole suite; needs no server, no vault and no keys
 	uv run pytest -q
 
 data:                         ## rebuild every derived dataset from its primary source
@@ -62,4 +80,5 @@ demo-dry:                     ## the same, but print the verdict diff instead of
 secret-sweep:                 ## ignore rules, tracked files and git history, checked for credentials
 	uv run pytest tests/test_no_secrets.py -q
 
-# record-fixtures lands with T29.
+# There is no `record-fixtures` target: the Open Food Facts client it would record for is not
+# implemented (T29). `off_live` stays a declared source that degrades with SOURCE_UNAVAILABLE.
