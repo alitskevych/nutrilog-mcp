@@ -583,7 +583,8 @@ ledger_date          string "YYYY-MM-DD",
               confidence [0,1], components_used[]
 unresolved[]  index, raw_text, reason enum
                 [NO_MATCH|BELOW_MIN_CONFIDENCE
-                 |AMBIGUOUS_MULTI_MATCH],
+                 |AMBIGUOUS_MULTI_MATCH
+                 |PORTION_UNKNOWN],
               candidates[]{id,name,score,source}
 warnings[]    code enum, entry_index, severity, detail
 coverage      number [0,1]
@@ -598,8 +599,8 @@ catalog_version, reference_dates{}</code></pre></div>
         <code>CATALOG_VERSION_MISMATCH</code> — запитана версія каталогу не збігається зі встановленою.<br>
         <code>PERSIST_WITHOUT_DATE</code> — <code>persist=true</code> без <code>ledger_date</code>.<br>
         <code>LEDGER_WRITE_FAILED</code> — БД недоступна на запис.<br>
-        <code>PORTION_UNKNOWN</code> — одиниця тексту відсутня в <code>portion_table</code> і не виводиться.<br>
-        Порушення схеми (<code>fraction &gt; 1</code>, 41-й запис) відсікаються валідатором до логіки.
+        Порушення схеми (<code>fraction &gt; 1</code>, 41-й запис) відсікаються валідатором до логіки.<br>
+        <strong>Свідомо НЕ помилка виклику:</strong> <code>PORTION_UNKNOWN</code> — одиниця тексту відсутня в <code>portion_table</code> і не виводиться. Це властивість <em>одного рядка</em>, а не виклику: решта тридцяти дев'яти записів розв'язується нормально, тому запис іде в <code>unresolved[]</code> з <code>reason: PORTION_UNKNOWN</code> і кандидатами, а не валить увесь день. Зробити його збоєм цілого виклику означало б, що одна незнайома одиниця («жменя кеш'ю») знищує вердикт — і що коди рівня записів і коди рівня виклику змішані в одному списку.
       </dd></div>
       <div class="crow"><dt>Side effects</dt><dd>
         <strong>1.</strong> При непорожньому <code>confirmations</code> — вставка рядків аліасів у <code>ledger.sqlite</code>, таблиця <code>aliases</code>. Незворотно в межах прогону, скидається <code>make reset-state</code>.<br>
@@ -679,7 +680,10 @@ policy          object, optional — ALL fields defaulted
   .recovery_threshold_pct   integer 0..100   = 45
   .protein_floor_g_per_kg   number 0.8..3.0  = 1.8
   .underlog_ratio           number 0.3..1.5  = 0.9
-  .trend_window_days        integer 7..30     = 14</code></pre></div>
+  .trend_window_days        integer 7..30     = 14
+  .energy_density_kcal_per_kg
+                            number 6000..9000 = 7700
+  .strict_cycles            boolean           = false</code></pre></div>
         <p class="cap"><code>policy</code> читається з <code>profile.md</code> як <strong>оголошена користувачем політика</strong>, а не як фізіологічне твердження сервера. Це знімає неозвучену медичну заяву, робить гілку низького recovery видимою в даних — і дає готову відповідь на «зроби невелику зміну конфігурації»: один рядок у <code>profile.md</code>, і кожне число далі змінюється.</p>
       </dd></div>
       <div class="crow"><dt>Output schema</dt><dd>
@@ -687,7 +691,13 @@ policy          object, optional — ALL fields defaulted
                   [whoop_cycle|mifflin_fallback]
 expenditure     model, bmr_kcal, whoop_total_kcal,
                 activity_residual_kcal, tdee_kcal,
-                unit_detected enum [kcal|kj]
+                unit_detected enum [kcal|kj],
+                cycle_start_local, cycle_end_local,
+                cycle_hours,
+                bmr_basis{weight_kg_used,
+                  weight_source enum
+                    [profile_arg|whoop_series],
+                  prorated_to_cycle bool}
 reconciliation  observed_trend_kg_per_week,
                 predicted_trend_kg_per_week,
                 residual_kcal_per_day, days_used,
@@ -700,13 +710,14 @@ target          deficit_kcal_applied,
 remaining       kcal, protein_g, fiber_g
 flags[]         code enum, detail
 policy_effective  echo всіх полів після дефолтів</code></pre></div>
-        <p><strong><code>flags.code</code></strong> — <code>PROTEIN_FLOOR_BREACH</code> · <code>UNDERLOG_SUSPECTED</code> (спожите нижче BMR × <code>underlog_ratio</code>) · <code>TWO_CYCLES_FOR_DATE</code> · <code>TREND_WINDOW_TOO_SHORT</code> · <code>ACTIVITY_RESIDUAL_NEGATIVE</code> (Whoop-BMR не збігається з твоїм — кламп на 0).</p>
+        <p><strong><code>flags.code</code></strong> — <code>PROTEIN_FLOOR_BREACH</code> · <code>UNDERLOG_SUSPECTED</code> (спожите нижче BMR × <code>underlog_ratio</code>) · <code>TWO_CYCLES_FOR_DATE</code> · <code>TREND_WINDOW_TOO_SHORT</code> · <code>ACTIVITY_RESIDUAL_NEGATIVE</code> (Whoop-BMR не збігається з твоїм — кламп на 0) · <code>WEIGHT_SOURCE_DISAGREEMENT</code> (<code>profile.weight_kg</code> з Obsidian і вагова серія Whoop розходяться понад 2 кг; використана вага названа в <code>bmr_basis.weight_source</code>).</p>
+        <p class="cap">Блок <code>bmr_basis</code> і <code>cycle_hours</code> існують рівно для того, щоб <code>bmr_kcal</code> був виводним із виходу. Без них питання «звідки 1702, якщо Mifflin для цього профілю дає 1751» не має відповіді в даних: прорейт тривалістю циклу й інша вага дають те саме число, і відрізнити їх неможливо.</p>
       </dd></div>
       <div class="crow"><dt>Error conditions</dt><dd>
         <code>PROFILE_INCOMPLETE</code> — бракує поля профілю; без нього TDEE не рахується, і tool <strong>відмовляється</strong>, а не підставляє середнє. Це і є демо-фейл «немає <code>profile.md</code>».<br>
         <code>WHOOP_DAY_MISSING</code> — для ключа дня немає циклу; <code>retryable: false</code>. Агент може перепитати з <code>expenditure_model: mifflin_only</code>.<br>
         <code>WHOOP_UNIT_UNRECOGNISED</code> — заголовок <code>Energy burned</code> не збігся з жодним відомим варіантом. Падає гучно, бо тихий дефолт у ккал завищив би все в 4.184×.<br>
-        <code>WHOOP_CYCLE_AMBIGUOUS</code> — два повні цикли на одну дату й <code>strict_cycles=true</code>.<br>
+        <code>WHOOP_CYCLE_AMBIGUOUS</code> — два повні цикли на одну дату й <code>policy.strict_cycles=true</code>. При дефолтному <code>false</code> той самий стан даних <strong>не</strong> помилка: беремо найдовший цикл і піднімаємо флаг <code>TWO_CYCLES_FOR_DATE</code>. Один стан — одна реакція на кожне значення параметра, і обидві задокументовані.<br>
         <strong>Не помилка:</strong> історії менше за <code>trend_window_days</code> → <code>reconciliation: null</code> + флаг. Успіх із порожнім блоком, не збій.
       </dd></div>
       <div class="crow"><dt>Side effects</dt><dd><strong>Немає.</strong> Читає лише <code>data/whoop/*.csv</code>, нічого не пише, мережі не торкається. Функціонально чистий при фіксованому датасеті — тому його легко тестувати й легко довести детермінованість на захисті.</dd></div>
@@ -719,12 +730,18 @@ policy_effective  echo всіх полів після дефолтів</code></p
     "policy":{"recovery_threshold_pct":45} }
 
 ← { "cycle_key":"2026-08-23","cycle_source":"whoop_cycle",
-    "expenditure":{"model":"reconciled","bmr_kcal":1702,
-      "whoop_total_kcal":2180,"activity_residual_kcal":478,
-      "tdee_kcal":2180,"unit_detected":"kcal"},
+    "expenditure":{"model":"reconciled","bmr_kcal":1700,
+      "whoop_total_kcal":2180,"activity_residual_kcal":480,
+      "tdee_kcal":2180,"unit_detected":"kcal",
+      "cycle_start_local":"2026-08-22T23:05",
+      "cycle_end_local":"2026-08-23T22:25",
+      "cycle_hours":23.33,
+      "bmr_basis":{"weight_kg_used":78,
+        "weight_source":"profile_arg",
+        "prorated_to_cycle":true}},
     "reconciliation":{"observed_trend_kg_per_week":-0.41,
       "predicted_trend_kg_per_week":-0.55,
-      "residual_kcal_per_day":+161,"days_used":14,
+      "residual_kcal_per_day":+154,"days_used":14,
       "confidence":"medium"},
     "target":{"deficit_kcal_applied":250,
       "reason":"low_recovery","recovery_pct":38},
@@ -732,7 +749,13 @@ policy_effective  echo всіх полів після дефолтів</code></p
     "flags":[{"code":"PROTEIN_FLOOR_BREACH",
       "detail":"92 г = 1.18 г/кг, поріг 1.8 г/кг"}],
     "policy_effective":{...} }</code></pre></div>
-        <p class="cap"><code>residual_kcal_per_day: +161</code> — це і є калібрування: спостережений тренд ваги повільніший за передбачений із балансу, отже або витрати завищені, або логування занижене на ~160 ккал/добу. Формула такого не скаже.</p>
+        <p class="cap"><code>residual_kcal_per_day: +154</code> — це і є калібрування: спостережений тренд ваги повільніший за передбачений із балансу, отже або витрати завищені, або логування занижене на ~154 ккал/добу. Формула такого не скаже.</p>
+        <p class="cap">Кожне число прикладу виводиться з входу й з <code>policy_effective</code>, і це відрепетируваний трас на захисті:
+          <strong>BMR</strong> — Mifflin на <code>profile.weight_kg: 78</code> дає 1751 ккал/добу, прорейт на <code>cycle_hours: 23.33</code> → 1751 × 23.33/24 = <strong>1700</strong>;
+          <strong>активність</strong> — 2180 − 1700 = <strong>480</strong>;
+          <strong>residual</strong> — (0.55 − 0.41) кг/тиж × <code>energy_density_kcal_per_kg: 7700</code> ÷ 7 = <strong>154</strong> ккал/добу;
+          <strong>білковий поріг</strong> — <code>protein_floor_g_per_kg: 1.8</code> × 78 = 140 г проти спожитих 92 г = 1.18 г/кг → <code>PROTEIN_FLOOR_BREACH</code>.
+          Коефіцієнт енергоємності тканини — фізіологічна конверсія, не політика, але він піднятий у схему з тієї ж причини, з якої й решта: інакше на питання «звідки 154» відповіді в даних немає.</p>
       </dd></div>
     </dl>
   </div>
@@ -784,7 +807,10 @@ violations[]    code enum, severity enum
                 exclusion_clause, window_days
 within_limits[] nutrient, observed, limit, headroom_pct
 no_reference[]  nutrient — ліміту не існує, НЕ порушення
-scope_blocked[] nutrient, reason
+scope_blocked[] nutrient, ul_scope, reason enum
+                  [TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION
+                  |BASIS_UNAVAILABLE_IN_FOOD_CONTRIBUTION],
+                detail
 unmatched_products[]
 adherence       window_days,
                 per_product[]{product_id, days_taken,
@@ -837,14 +863,19 @@ reference_version  string</code></pre></div>
        "endpoint":"single_meal_absorption",
        "detail":"прийнято 08:30 без жиру; впливає на
          абсорбцію добавки, не на відповідь 25(OH)D"}],
-    "within_limits":[
-      {"nutrient":"vitamin_d","observed":50,"limit":100,
-       "headroom_pct":50}],
+    "within_limits":[],
     "no_reference":["epa_dha"],
-    "scope_blocked":[],
+    "scope_blocked":[
+      {"nutrient":"vitamin_d",
+       "reason":"TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION",
+       "detail":"UL вітаміну D — 100 мкг зі скоупом TOTAL;
+         food_micronutrients не передано, тому правило не
+         оцінюється замість порівняння лише добавкових
+         50 мкг із повнораціонним лімітом"}],
     "adherence":null, "micro_coverage":0.67,
     "reference_version":"nasem-appJ-2019" }</code></pre></div>
-        <p class="cap">Три рядки — три різні результати: порушення, у межах із запасом, і нутрієнт без референсу. Ідеальний демо-приклад «відрізни помилку від порожнього успіху» на третьому рівні. На питання «звідки 350» відповідь — <code>reference_id</code> плюс дослівна зноска.</p>
+        <p class="cap">Чотири рядки — чотири різні результати: порушення (магній), інформаційна підказка Tier 3 (жир), нутрієнт без референсу (омега-3) і <strong>правило, яке tool відмовився оцінювати</strong> (вітамін D). Ідеальний демо-приклад «відрізни помилку від порожнього успіху» на третьому рівні. На питання «звідки 350» відповідь — <code>reference_id</code> плюс дослівна зноска.</p>
+        <p class="cap"><strong>Чому тут <code>scope_blocked</code>, а не <code>within_limits</code>.</strong> Вітамін D має <code>ul_scope: TOTAL</code>, а вхід не несе внеску їжі. Порівняти добавкові 50 мкг зі стелею 100 мкг, написаною для повного раціону, означало б віддати завідомо неправильний запас — і рівно це забороняє власний model-facing description: «refuses to evaluate a total-intake limit when the food contribution is missing rather than comparing mismatched totals». Той самий вхід із переданим <code>food_micronutrients.vitamin_d</code> дає <code>within_limits</code> із чесним <code>headroom_pct</code> — це і є друга валідна варіація на захисті. Приклад із <code>within_limits</code> без внеску їжі суперечив би головному дизайн-рішенню туліса, яке §10 наказує розбирати глибоко.</p>
       </dd></div>
     </dl>
   </div>
@@ -860,24 +891,41 @@ reference_version  string</code></pre></div>
   .kcal_max     integer 0..2000, required
   .protein_g_min number >= 0, required
   .fiber_g_min  number >= 0, default 0
+  .nutrient_ceilings[]  optional
+      {nutrient enum, basis enum, headroom_amount
+       number >= 0, unit enum}   ← required iff будь-який
+      констрейнт має code DO_NOT_INCREASE_NUTRIENT
 candidates      array, 1..80, required
-  .id, .name, .source enum
+  .id, .name    string, required
+  .source       enum, required
   .kcal_per_100g, .protein_g_per_100g,
   .fat_g_per_100g, .carb_g_per_100g,
-  .fiber_g_per_100g   number >= 0
-  .min_g, .max_g, .step_g   number > 0
+  .fiber_g_per_100g   number >= 0, required
+  .min_g, .max_g, .step_g   number > 0, required
+  .slot_hhmm    string "HH:MM", optional — слот, у який
+                позиція піде; потрібен лише для *_IN_SLOT
+  .micros_per_100g  optional
+      {<nutrient> → {amount number >= 0, unit enum,
+                     basis enum}}  ← з micros[]
+                     resolve_food_entries, той самий basis
 constraints     array, optional — ТИПІЗОВАНІ, не blob
   .code         enum [AVOID_IN_SLOT|REQUIRE_FAT_IN_SLOT
                       |DO_NOT_INCREASE_NUTRIENT
                       |EXCLUDE_ITEM]
-  .nutrient     enum, optional
-  .slot_hhmm    string, optional
-  .severity     enum [info|low|medium|high]
+  .nutrient     enum, required iff code =
+                DO_NOT_INCREASE_NUTRIENT
+  .basis        enum, required iff code =
+                DO_NOT_INCREASE_NUTRIENT
+  .slot_hhmm    string "HH:MM", required iff code
+                кінчається на _IN_SLOT
+  .item_id      string, required iff code = EXCLUDE_ITEM
+  .severity     enum [info|low|medium|high], required
 exclusions      array of string, optional
 max_items       integer 1..6, default 3
 tolerance       {kcal_over_pct number 0..20 = 5}
 max_options     integer 1..5, default 3</code></pre></div>
         <p class="cap">Констрейнти приходять <em>типізованими об'єктами</em>, а не прокинутим виходом попереднього туліса. Прокидання чужого блоба — те, за що знімають бали в критерії 3 («schemas are explicit, constrained»).</p>
+        <p class="cap"><strong>Кожен код констрейнта мусить бути обчислюваним із того, що є на вході — інакше енум бреше.</strong> <code>REQUIRE_FAT_IN_SLOT</code> і <code>EXCLUDE_ITEM</code> обчислюються з <code>fat_g_per_100g</code> та <code>id</code>. Для <code>AVOID_IN_SLOT</code> потрібен <code>candidates[].slot_hhmm</code>, для <code>DO_NOT_INCREASE_NUTRIENT</code> — <code>candidates[].micros_per_100g</code> плюс стеля в <code>gap.nutrient_ceilings[]</code>, яку агент виводить із <code>within_limits[].limit − observed</code> попереднього туліса. Без цих трьох полів <code>DO_NOT_INCREASE_NUTRIENT</code>, <code>AVOID_IN_SLOT</code> і <code>binding_constraint: NUTRIENT_CEILING</code> оголошені, але фізично не обчислювані — некогерентна схема, і водночас мертва tool→tool залежність, яку рубрика оцінює як «tool results influence subsequent behavior». Валідатор відкидає <code>DO_NOT_INCREASE_NUTRIENT</code> без відповідного <code>nutrient_ceilings</code>-рядка кодом <code>CONSTRAINT_NOT_EVALUABLE</code>, а не приймає його тихо й ігнорує.</p>
       </dd></div>
       <div class="crow"><dt>Output schema</dt><dd>
         <div class="codewrap"><pre><code>feasible        boolean
@@ -902,9 +950,10 @@ search          candidates_considered,
                 method enum [exhaustive|branch_and_bound]</code></pre></div>
       </dd></div>
       <div class="crow"><dt>Error conditions</dt><dd>
-        <code>EMPTY_CANDIDATE_SET</code> — після виключень не лишилось жодного продукту.<br>
+        <code>CONSTRAINT_NOT_EVALUABLE</code> — констрейнт оголошений, але вхід не несе даних, щоб його обчислити: <code>DO_NOT_INCREASE_NUTRIENT</code> без відповідного рядка в <code>gap.nutrient_ceilings[]</code> або без <code>micros_per_100g</code> у жодного кандидата; <code>*_IN_SLOT</code> без <code>candidates[].slot_hhmm</code>. Відмова, а не тихе ігнорування.<br>
         <code>CONTRADICTORY_CONSTRAINTS</code> — констрейнти взаємно неможливі до початку пошуку (наприклад <code>REQUIRE_FAT_IN_SLOT</code> і <code>EXCLUDE_ITEM</code> на всі жирові кандидати).<br>
         <code>GAP_INVALID</code> — <code>protein_g_min</code> недосяжний фізично за жодної маси.<br>
+        <strong>Свідомо НЕ помилка:</strong> порожній набір після виключень. Вхідна схема вимагає <code>candidates array, 1..80</code>, тому порожній масив відсікається валідатором до логіки; єдиний спосіб лишитися без кандидатів — це виключення, а це вже порахований результат: <code>feasible: false</code> з <code>binding_constraint: EXCLUSIONS_TOO_BROAD</code>. Тому <code>EMPTY_CANDIDATE_SET</code> прибраний зі списку помилок: одна ситуація не може бути одночасно збоєм і порожнім успіхом, інакше вимога «distinguish failure from a successful empty result» ламається саме на тому тулісі, який її ілюструє.<br>
         <strong>Ключове:</strong> <code>feasible: false</code> з названим зв'язуючим констрейнтом — це <strong>успішний результат</strong>, а не помилка. Різниця між «я порахував і розв'язку немає» та «я впав» мусить бути видима у виході. Зв'язуючий констрейнт <em>виводиться</em> з фактично порушеної умови, а не дивиться, яка перевірка спрацювала.
       </dd></div>
       <div class="crow"><dt>Side effects</dt><dd><strong>Немає.</strong> Чиста функція від входу. Не читає ні даних, ні мережі — кандидати й констрейнти передає агент.</dd></div>
@@ -959,17 +1008,17 @@ search          candidates_considered,
         <tr>
           <td><span class="pill bad">Збій</span></td>
           <td>MCP tool error — <code>isError</code> + <code>{code, message, retryable}</code>. <strong>Ніколи</strong> як успішний payload із нулями.</td>
-          <td><code>PROFILE_INCOMPLETE</code> · <code>WHOOP_UNIT_UNRECOGNISED</code> · <code>REFERENCE_TABLE_UNAVAILABLE</code> · <code>EMPTY_CANDIDATE_SET</code> · <code>CONTRADICTORY_CONSTRAINTS</code></td>
+          <td><code>PROFILE_INCOMPLETE</code> · <code>WHOOP_UNIT_UNRECOGNISED</code> · <code>REFERENCE_TABLE_UNAVAILABLE</code> · <code>CONSTRAINT_NOT_EVALUABLE</code> · <code>CONTRADICTORY_CONSTRAINTS</code></td>
         </tr>
         <tr>
           <td><span class="pill warn">Часткова<br>деградація</span></td>
           <td>Успіх + <code>degraded: true</code> + непорожній <code>errors[]</code> із зазначенням джерела</td>
-          <td>OFF таймаут на одному записі, решта розв'язана · <code>SOURCE_UNAVAILABLE</code> з <code>retryable: true</code></td>
+          <td>відсутній USDA-компонент страви → <code>COMPONENT_MISSING</code>, <code>retryable: false</code>, знижений <code>coverage</code> <strong>(локальний носій класу — живе без T29)</strong> · OFF таймаут на одному записі, решта розв'язана · <code>SOURCE_UNAVAILABLE</code> з <code>retryable: true</code></td>
         </tr>
         <tr>
           <td><span class="pill ok">Порожній<br>успіх</span></td>
           <td>Успіх + явні маркери порожнечі та причина. Ніколи не нуль без пояснення.</td>
-          <td><code>unresolved[]</code> з кандидатами · <code>no_reference</code> (омега-3 без UL) · <code>scope_blocked</code> · <code>feasible: false</code> зі зв'язуючим констрейнтом · <code>reconciliation: null</code> при короткій історії · <code>adherence: null</code> при <code>window_days=1</code></td>
+          <td><code>unresolved[]</code> з кандидатами · <code>no_reference</code> (омега-3 без UL) · <code>scope_blocked</code> (вітамін D зі скоупом <code>TOTAL</code> без внеску їжі) · <code>unresolved[]</code> з <code>PORTION_UNKNOWN</code> · <code>feasible: false</code> зі зв'язуючим констрейнтом · <code>reconciliation: null</code> при короткій історії · <code>adherence: null</code> при <code>window_days=1</code></td>
         </tr>
       </tbody>
     </table>
@@ -1071,11 +1120,17 @@ nutrilog-mcp/
         </tr>
         <tr>
           <td class="k">2026-08-24<br><span class="cap">невалідний</span></td>
-          <td>Немає <code>profile.md</code> · «оливкова олія 300 г» · <code>fraction: 1.5</code> у прямому виклику</td>
-          <td><code>PROFILE_INCOMPLETE</code> · <code>IMPLAUSIBLE_PORTION</code> · відсічення валідатором схеми до логіки</td>
+          <td><code>profile.md</code> <strong>існує, але без <code>height_cm</code></strong> · «оливкова олія 300 г» · <code>fraction: 1.5</code> у прямому виклику</td>
+          <td><code>PROFILE_INCOMPLETE</code> <em>власного сервера</em> після успішного Obsidian-читання · <code>IMPLAUSIBLE_PORTION</code> · відсічення валідатором схеми до логіки</td>
         </tr>
       </tbody>
     </table>
+  </div>
+
+  <div class="callout warn">
+    <div class="ctitle">Два різні фейли, які не можна злити в один день</div>
+    <p><strong>Відсутній <code>profile.md</code> не дає <code>PROFILE_INCOMPLETE</code>.</strong> Він дає <code>404</code> від Obsidian-туліса — а за таксономією фейлів готового сервера (§01, T11) агент на цьому <em>перериває роботу</em> й не пише частковий вердикт, тому до власного сервера справа взагалі не доходить. Ці дві поведінки взаємовиключні, і документ, який обіцяє обидві на одному дні, суперечить сам собі рівно там, де рубрика карає найдорожче («descriptions substantially contradict behavior», критерій 2, 0–9 із 25).</p>
+    <p>Тому вони розведені: <code>PROFILE_INCOMPLETE</code> форсується <strong>наявним</strong> <code>profile.md</code> без <code>height_cm</code> — Obsidian-читання успішне, відмовляється власний сервер. А «немає нотатки» лишається окремим <strong>Part A</strong>-фейлом: запит daily note на дату, якої у vault немає. Це дослівно «request a missing note» зі стовпця typical failure схваленого сервера, тобто другий безкоштовний фейл на додачу до зіпсованого ключа — і обидва потрібні, бо один демонструє обрив на Obsidian, другий — типізовану відмову власного туліса.</p>
   </div>
 
   <p class="cap">Синтетичний стек добавок навмисно зібраний так, щоб за один прогін спрацювали <code>UL_EXCEEDED</code>, <code>NUTRIENT_OVERLAP</code>, <code>ABSORPTION_CONFLICT</code> і <code>FAT_SOLUBLE_NO_FAT</code> — реальний особистий стек майже гарантовано цього не зробить. Тобто синтетика дає <strong>строго краще демо</strong>, а не гірше, на додачу до знятого розкриття даних.</p>
@@ -1087,7 +1142,9 @@ nutrilog-mcp/
     <li>Повторний виклик з <code>fraction</code> і override одиниці, які агент задає <strong>сам</strong>; людський текст недоторканий. <span class="br">цикл · ліміт 2</span></li>
     <li><code>evaluate_daily_energy_model</code>: recovery 38% &lt; 45% → дефіцит 250, не 500. <span class="br">гілка з даних</span></li>
     <li>Білковий поріг порушено → інший шлях, ніж коли лишились просто калорії. <span class="br">гілка</span></li>
-    <li><code>check_supplement_stack</code>: магній 400 &gt; 350 мг. Порушення стають <em>типізованими констрейнтами</em>. <span class="br">залежність tool→tool</span></li>
+    <li>Агент передає <code>micros[]</code> з першого туліса у <code>food_micronutrients</code> третього — кожен нутрієнт у тому <code>basis</code>, у якому виражений його ліміт. Без цього кроку <code>TOTAL</code>-ліміти йдуть у <code>scope_blocked</code> і жодного разу не оцінюються по-справжньому. <span class="br">залежність tool→tool</span></li>
+    <li><code>check_supplement_stack</code>: магній 400 &gt; 350 мг (<code>PHARMACOLOGICAL_ONLY</code>, внесок їжі не потрібен) · цинк із добавки <em>плюс</em> цинк із їжі перевіряється проти <code>TOTAL</code>-ліміту 40 мг · вітамін D без переданого внеску їжі → <code>scope_blocked</code>. Порушення стають <em>типізованими констрейнтами</em>.</li>
+    <li>Агент виводить <code>gap.nutrient_ceilings[]</code> із <code>within_limits[].limit − observed</code> — саме це робить констрейнт плану обчислюваним, а не декоративним. <span class="br">залежність tool→tool</span></li>
     <li><code>plan_gap_closing_intake</code> → <code>feasible: false</code>, зв'язуючий констрейнт названий.</li>
     <li>Агент послаблює <strong>один</strong> констрейнт — і ніколи UL — та кличе повторно. <span class="br">цикл · ліміт 2</span></li>
     <li>Запис блоку вердикту через Obsidian MCP. Другий прогін дає байт-ідентичний файл.</li>
@@ -1102,6 +1159,7 @@ nutrilog-mcp/
       <thead><tr><th>Вимога</th><th>Статус</th><th>Чим закрито</th></tr></thead>
       <tbody>
         <tr><td>Part A — конекція налаштована, tool знайдений і викликаний</td><td><span class="pill ok">так</span></td><td>Плагін «Local REST API with MCP» v5.1.0, <code>/mcp/</code>, Streamable HTTP</td></tr>
+        <tr><td>Available technologies — фреймворк агента й шлях інференсу задокументовані</td><td><span class="pill ok">так</span></td><td>LangGraph + MCP Python SDK як клієнт обох конекцій, інференс через OpenRouter; рішення й три причини — <code>CLAUDE.md</code> §Стек, змінні — <code>.env.example</code>, prereqs — README. Доти агентна половина архітектури не була описана ніде, при 25 балах критерію 1 за ясність меж</td></tr>
         <tr><td>Part A — результат впливає на подальші кроки</td><td><span class="pill ok">так</span></td><td>Усе далі оперує текстом, який може дати лише Obsidian; політика дефіциту теж звідти</td></tr>
         <tr><td>Part A — контракт tool'а розібраний</td><td><span class="pill warn">артефакт</span></td><td><code>docs/obsidian_contract.md</code>: сирий <code>list_tools</code>, один read + write tool, спостережені помилки, side effect = <strong>повна заміна нотатки</strong></td></tr>
         <tr><td>Part A — реальний фейл готового сервера</td><td><span class="pill warn">спроєктовано</span></td><td>Зіпсований <code>OBSIDIAN_API_KEY</code> → 401 → агент <strong>перериває</strong>, не пише частковий вердикт. Був блокер §1</td></tr>
@@ -1112,7 +1170,7 @@ nutrilog-mcp/
         <tr><td>Part B — публічний API без авторизації <em>або</em> датасет</td><td><span class="pill ok">обидва</span></td><td>OFF читається без ключа; USDA bulk без ключа; Whoop <strong>тільки експорт</strong>, не OAuth-API</td></tr>
         <tr><td>Part B — помилка ≠ порожній успіх</td><td><span class="pill ok">так</span></td><td>Три класи, §6, з таблицею кодів у <code>docs/errors.md</code></td></tr>
         <tr><td>Part C — 8 рядків на кожен tool</td><td><span class="pill warn">пишеться</span></td><td>§5 — повний текст; машиночитні рядки генеруються, прозові руками</td></tr>
-        <tr><td>Part D — жодних секретів</td><td><span class="pill ok">так</span></td><td>Інтерполяція в MCP-конфізі, gitignore, grep історії, ротація ключа після захисту</td></tr>
+        <tr><td>Part D — жодних секретів</td><td><span class="pill ok">так</span></td><td>Інтерполяція в MCP-конфізі, <code>**/.obsidian/</code> і <code>certs/</code> в gitignore (плагін тримає ключ саме там), grep історії, ротація після захисту — усе під <strong>T47</strong>. Доти вимога зі списку дискваліфікаторів мала статус «так» і жодного виконавця</td></tr>
         <tr><td>Part D — ліміти API</td><td><span class="pill warn">спроєктовано</span></td><td>Лімітер під 15/10 req/min, User-Agent, backoff, кеш. Раніше не було <em>взагалі</em> — вимога названа рубрикою прямо</td></tr>
         <tr><td>Part D — фікстури зберігають шлях парсингу</td><td><span class="pill ok">так</span></td><td>Шов на HTTP-транспорті + <code>test_parity.py</code></td></tr>
         <tr><td>Part D — репо відтворює демо</td><td><span class="pill warn">артефакт</span></td><td>README + <code>demo-vault/</code> + похідні датасети + lockfile; перевірка клоном у чистий каталог</td></tr>
@@ -1130,6 +1188,13 @@ nutrilog-mcp/
   <div class="shead"><div class="snum">§ 10</div><h2>Чекліст захисту</h2></div>
   <div class="prose">
     <p>Скоуп на столі — чотири туліси, шість кодів порушень, п'ять систем одиниць, сім датасетів, флоу з двома циклами, три демо-дні, live і offline, плюс фейл — <strong>не вміщується в 10–15 хвилин</strong>. Сам LLM-цикл з'їдає 2–4 хвилини на прогін. Тому: один повний прогін на брудному дні, один контракт розібраний глибоко, інтерактивне питання <em>з живого шляху зняте</em> (описується словами й показується кодом, або через <code>--assume-no</code>) — блокувати агента на людському вводі в кадрі повільно, а головне воно може й не спрацювати.</p>
+  </div>
+
+  <div class="callout warn">
+    <div class="ctitle">Бюджет прогонів — порахувати до, не під час</div>
+    <p>Чекліст нижче в наївному прочитанні вимагає <strong>щонайменше п'яти окремих прогонів агента</strong>: брудний день, фейл на зіпсованому ключі, фейл «немає нотатки», варіація <code>recovery_threshold_pct</code>, повторний прогін на ідемпотентність. За власною оцінкою «2–4 хвилини на прогін» це 10–20 хвилин <em>чистої латентності</em> — тобто весь бюджет захисту, у якому ще нічого не пояснено. А формат записаного захисту вимагає <strong>безперервного</strong> дубля: «combining separately recorded successful fragments is not» — зіпсований прогін означає перезапис усіх ~14 хвилин.</p>
+    <p>Тому в кадрі живуть рівно <strong>два</strong> повні LLM-прогони: брудний день (сегмент 4:30–8:30) і фейл на ключі (сегмент 8:30–10:30, обривається за секунди — LLM-цикл до нього не доходить). Решта показується без циклу: ідемпотентність — <code>--dry-run</code>, що друкує порожній дифф; варіація конфігурації — <code>--dry-run</code> на змінений <code>profile.md</code>, де видно, як 500 стає 250; «немає нотатки» — той самий обрив на першому виклику. <code>--dry-run</code> і обриви коштують секунди, бо жоден із них не крутить модель до кінця.</p>
+    <p>Три запобіжники на дубль: <code>make demo</code> прогріває дискові кеші <em>до</em> запису, далі обов'язковий <code>make reset-state</code>; <code>--assume-no</code> знімає будь-яке блокування на людському вводіі; політика «дубль зіпсувався → пишемо весь дубль заново», а не склеюємо.</p>
   </div>
 
   <ul class="check">

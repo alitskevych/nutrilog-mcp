@@ -9,6 +9,7 @@
 
 🚧 Проєктування завершено, реалізація не починалась.
 
+- **`docs/ASSIGNMENT.md`** — умови завдання, дослівно, як джерело істини.
 - **`docs/SPEC.html`** — повна специфікація: контракти чотирьох туліс, матриця
   відповідності умовам завдання, чекліст захисту. Відкрити в браузері.
 - **`CLAUDE.md`** — контекст для агента: верифіковані факти, жорсткі межі, чого не робити.
@@ -18,7 +19,7 @@
 
 ```
 demo-vault/ ──► Obsidian «Local REST API with MCP» ──► агент (CLI) ──► nutrilog-mcp
-   (нотатки)      Streamable HTTP :27124/mcp/          MCP-клієнт ×2     :8931/mcp
+   (нотатки)      Streamable HTTP :27124/mcp/       LangGraph + 2×MCP    :8931/mcp
                                                                             │
                           office_catalog · usda_sr_legacy · nih_dri_ul ◄────┘
                           whoop (синтетичний) · portion_table · off_live
@@ -26,14 +27,24 @@ demo-vault/ ──► Obsidian «Local REST API with MCP» ──► агент 
 
 Два MCP-сервери, обидва на Streamable HTTP, обидва стартують незалежно від агента.
 
+Агент — граф LangGraph: гілки (низький recovery, порушений білковий поріг, `feasible:
+false`) — це умовні переходи на виході туліс, а не рішення моделі. Модель відповідає
+лише за інтерпретацію вільного тексту журналу. Клієнтом обох конекцій виступає MCP
+Python SDK напряму, без адаптерів — щоб сирі JSON-RPC пари лишались видимими в
+`--verbose`. Інференс — OpenRouter.
+
 ## Швидкий старт
 
 > Заповнюється в T40. Обов'язково **дві окремі команди** — сервера й агента.
 
 ```bash
-cp .env.example .env    # заповнити OBSIDIAN_API_KEY
+cp .env.example .env    # заповнити OBSIDIAN_API_KEY і OPENROUTER_API_KEY
 uv sync
 ```
+
+Prereqs, окрім Python і `uv`: Obsidian із увімкненим плагіном «Local REST API with MCP»
+(версія/комміт — T00), ключ інференсу. Плагін і його налаштування **не** комітяться:
+`demo-vault/.obsidian/` у `.gitignore`, бо саме там плагін тримає свій API-ключ.
 
 ## Дані та ліцензії
 

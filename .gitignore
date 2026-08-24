@@ -3,6 +3,16 @@
 *.local.json
 agent/mcp_config.local.json
 
+# Obsidian vault internals — the plugin persists its API key and generated
+# self-signed certificate here, and demo-vault/ is otherwise committed whole.
+# Without these three lines one `git add -A` commits a key with full R/W to the
+# vault. Enabling the plugin is a README step, not a committed artifact.
+**/.obsidian/
+certs/
+*.pem
+*.crt
+*.key
+
 # personal / sensitive — NEVER commit
 data/private/
 data/whoop/*.csv
