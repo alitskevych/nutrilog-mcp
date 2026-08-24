@@ -629,16 +629,18 @@ catalog_version, reference_dates{}</code></pre></div>
          {"usda_fdc_id":173410,"grams":4}]}],
     "unresolved":[
       {"index":1,"raw_text":"авокадо 1",
-       "reason":"AMBIGUOUS_MULTI_MATCH",
+       "reason":"PORTION_UNKNOWN",
        "candidates":[
-         {"id":"usda:171705","name":"Avocado, raw",
-          "score":0.88,"source":"usda_local"}]}],
+         {"id":"usda:171705",
+          "name":"Avocados, raw, all commercial varieties",
+          "score":0.917,"source":"usda_local"}]}],
     "warnings":[
       {"code":"CLAIMED_VS_COMPUTED_DELTA","entry_index":0,
        "severity":"medium",
        "detail":"каталог заявляє 420 ккал на порцію, зі складу 510 (+21%)"}],
     "coverage":0.5, "degraded":false, "errors":[],
     "persisted":false, "catalog_version":"2026-08-24" }</code></pre></div>
+        <p class="cap"><strong>Чому тут <code>PORTION_UNKNOWN</code>, а не <code>AMBIGUOUS_MULTI_MATCH</code>.</strong> Продукт розпізнаний однозначно — у підмножині рівно одне авокадо. Невідоме інше: скільки важить «1». USDA дає для авокадо порції в чашках (cubes, pureed, sliced), але не «шт», а <code>portion_table</code> не вгадує — бо cup у USDA-вимірах гуляє від 28 до 339 г залежно від продукту. Тому це промах <em>одиниці</em>, а не неоднозначність <em>продукту</em>, і він лишається властивістю одного рядка: решта записів дня розв'язується нормально. Кандидат усе одно повертається, щоб підтвердження закрило питання за один крок.</p>
         <p class="cap"><strong>Кожне число цього прикладу відтворюється з комітнутих даних, і це закріплено тестом.</strong> <code>office:0142</code> у <code>data/office_catalog.json</code> складається з 120 г мінтая + 70 г макаронів + 6 г масла + 25 г моркви = <code>serving_g: 221</code>; при <code>fraction: 0.5</code> це 110.5 г і саме ті чотири <code>usda_fdc_id</code> з <code>data/usda_sr_legacy/subset.json</code>. Макро складені з тих самих рядків USDA: 404 ккал на повну порцію, 202 на половину. Заявлені кейтерером 334 ккал розходяться зі складом на +21%, бо рядок меню не враховує масло — і це єдиний вхід перевірки <code>CLAIMED_VS_COMPUTED_DELTA</code>. Прогнати: <code>uv run python data/validate_catalog.py</code>.</p>
       </dd></div>
     </dl>

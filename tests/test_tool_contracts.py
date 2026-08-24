@@ -61,6 +61,12 @@ VALID_CALLS = {
             "goal": "lose",
         },
         "intake": {"kcal": 1410, "protein_g": 92, "fat_g": 58, "carb_g": 121, "fiber_g": 19},
+        # A date outside the export is the whole point of keeping this generic — and a date
+        # with no Whoop cycle is WHOOP_DAY_MISSING under the default `reconciled` model,
+        # which is a failure by §5.2 and must stay one. `mifflin_only` is the fallback §5.2
+        # names for exactly that state, so this call is the empty-success case (`cycle_source:
+        # mifflin_fallback`, `reconciliation: null`) rather than a demo date smuggled in here.
+        "policy": {"expenditure_model": "mifflin_only"},
     },
     "check_supplement_stack": {
         "intake": [{"product_id": "supp:mg_glycinate", "dose": 400, "unit": "mg"}],

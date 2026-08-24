@@ -215,7 +215,7 @@ T00 T01 → T10 → T13 → T20 T21 T22 T23 T24 → T25 T26 T27 → T12 → T30 
 
 Схеми й приклади — `docs/SPEC.html` §5. Не імпровізувати з полями.
 
-- [ ] **T25 · `resolve_food_entries`** — 4 год `[dep: T20, T22]`
+- [x] **T25 · `resolve_food_entries`** — 4 год `[dep: T20, T22]` ✅ 24.08
   Каскад `office_catalog → usda_local → off_live → unresolved`. Нормалізація порцій,
   `fraction`, `exclude_component_roles`, ранжовані кандидати з confidence,
   `warnings[]` (5 кодів), `confirmations[]` → запис аліасів, `persist` → ledger.
@@ -229,7 +229,7 @@ T00 T01 → T10 → T13 → T20 T21 T22 T23 T24 → T25 T26 T27 → T12 → T30 
   мережі — тобто клас «деградація» не вмирає разом із викинутим T29;
   `micros{}` віддається з `basis` на нутрієнт, бо саме це споживає T27.
 
-- [ ] **T26 · `evaluate_daily_energy_model`** — 3 год `[dep: T24]`
+- [x] **T26 · `evaluate_daily_energy_model`** — 3 год `[dep: T24]` ✅ 24.08
   Три режими `expenditure_model`; **дефолт `reconciled`** — активність як залишок
   Whoop-тоталу мінус Mifflin BMR, кламп на 0, негативні флагом.
   Ключ дня = локальна дата `Wake onset`. Детекція одиниці заголовка, гучне падіння
@@ -243,7 +243,7 @@ T00 T01 → T10 → T13 → T20 T21 T22 T23 T24 → T25 T26 T27 → T12 → T30 
   1.8 × 78 = 140; `bmr_basis.weight_source` показує, чия вага використана, і
   `WEIGHT_SOURCE_DISAGREEMENT` спрацьовує на розходженні понад 2 кг.
 
-- [ ] **T27 · `check_supplement_stack`** — 4 год `[dep: T21, T23]`
+- [x] **T27 · `check_supplement_stack`** — 4 год `[dep: T21, T23]` ✅ 24.08
   Розклад продукт→нутрієнт, окремі акумулятори для фолату / вітаміну A / ніацину,
   конверсії одиниць, шість кодів порушень з `evidence_tier` і `endpoint`,
   `scope_blocked` для `TOTAL` без внеску їжі, `no_reference`, `window_days` 1..30,

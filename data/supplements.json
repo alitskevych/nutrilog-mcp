@@ -10,7 +10,8 @@
     "no_safety_language": "Upper intake levels are population reference values, blind to medication, pregnancy and comorbidity. Nothing here is described as safe.",
     "product_count": 11,
     "rule_count": 6,
-    "basis_and_pool_are_separate": "Each row carries both. `basis` is the unit system the amount is expressed in (folic_acid, not dfe); `pool` is which intakes were summed (supplemental, because this is a label). Conflating them skips the comparison on the most important row of the demo: magnesium's limit is written in plain elemental magnesium — an ordinary basis — while its scope restricts comparison to the supplemental pool. One field cannot say both."
+    "basis_and_pool_are_separate": "Each row carries both. `basis` is the unit system the amount is expressed in (folic_acid, not dfe); `pool` is which intakes were summed (supplemental, because this is a label). Conflating them skips the comparison on the most important row of the demo: magnesium's limit is written in plain elemental magnesium — an ordinary basis — while its scope restricts comparison to the supplemental pool. One field cannot say both.",
+    "dosage_form_vocabulary": "The dose unit enum in the tool contract is [mg|mcg|iu|g|capsule|tablet|ml]. A softgel is a soft-gelatin capsule, so it is catalogued as `capsule` and the label's own wording is kept in `label_form_descriptor`. Inventing a `softgel` member would have widened a contract enum to accommodate a synonym."
   },
   "products": [
     {
@@ -181,7 +182,7 @@
     {
       "product_id": "supp:d3_2000",
       "label_name": "Vitamin D3 2000 IU",
-      "dosage_form": "softgel",
+      "dosage_form": "capsule",
       "serving_size": 1,
       "label_composition": [
         {
@@ -194,12 +195,13 @@
         }
       ],
       "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
-      "note": "Declared in IU. 1 IU = 0.025 mcg, so this is 50 mcg. The conversion does not apply to calcidiol."
+      "note": "Declared in IU. 1 IU = 0.025 mcg, so this is 50 mcg. The conversion does not apply to calcidiol.",
+      "label_form_descriptor": "softgel"
     },
     {
       "product_id": "supp:omega3_1000",
       "label_name": "Omega-3 Fish Oil 1000 mg",
-      "dosage_form": "softgel",
+      "dosage_form": "capsule",
       "serving_size": 1,
       "label_composition": [
         {
@@ -220,12 +222,13 @@
         }
       ],
       "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
-      "note": "No upper intake level exists for EPA/DHA in the DRIs at all, so this yields no_reference rather than a violation. EFSA offers an orientation value; the DRIs do not."
+      "note": "No upper intake level exists for EPA/DHA in the DRIs at all, so this yields no_reference rather than a violation. EFSA offers an orientation value; the DRIs do not.",
+      "label_form_descriptor": "softgel"
     },
     {
       "product_id": "supp:vitamin_e_400_synthetic",
       "label_name": "Vitamin E 400 IU (dl-alpha)",
-      "dosage_form": "softgel",
+      "dosage_form": "capsule",
       "serving_size": 1,
       "label_composition": [
         {
@@ -239,12 +242,13 @@
         }
       ],
       "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
-      "note": "400 IU synthetic = 180 mg. The same 400 IU of the natural form would be 268 mg. Two different conversions, so the form is mandatory on input, not optional."
+      "note": "400 IU synthetic = 180 mg. The same 400 IU of the natural form would be 268 mg. Two different conversions, so the form is mandatory on input, not optional.",
+      "label_form_descriptor": "softgel"
     },
     {
       "product_id": "supp:vitamin_e_400_natural",
       "label_name": "Vitamin E 400 IU (d-alpha)",
-      "dosage_form": "softgel",
+      "dosage_form": "capsule",
       "serving_size": 1,
       "label_composition": [
         {
@@ -258,7 +262,8 @@
         }
       ],
       "provenance": "label photographed 2026-08-24; amounts transcribed verbatim from the Supplement Facts panel",
-      "note": "Catalogued as the contrast case for the IU conversion. Not part of the demo stack."
+      "note": "Catalogued as the contrast case for the IU conversion. Not part of the demo stack.",
+      "label_form_descriptor": "softgel"
     },
     {
       "product_id": "supp:iron_bisglycinate",
@@ -436,14 +441,14 @@
       {
         "product_id": "supp:d3_2000",
         "dose": 1,
-        "unit": "softgel",
+        "unit": "capsule",
         "time_hhmm": "08:30",
         "with_fat": false
       },
       {
         "product_id": "supp:omega3_1000",
         "dose": 1,
-        "unit": "softgel",
+        "unit": "capsule",
         "time_hhmm": "08:30",
         "with_fat": false
       },

@@ -1,0 +1,414 @@
+"""Locks what the three implemented tools actually do, on the committed data.
+
+`test_tool_contracts.py` checks the shape of the contracts. This file checks the
+behaviour, and it exists because the expensive failures in this project are all numbers
+that look plausible:
+
+* an expenditure model that adds a Whoop total to its own basal estimate — off by 1.7x,
+  and every downstream target is wrong with it;
+* a limit compared against an accumulator in a different basis — a confident false
+  violation on the most ordinary supplement stack there is;
+* a missing nutrient read as zero — a total that is quietly too low, with nothing to show
+  that anything was missing.
+
+So the assertions here are mostly exact numbers traced back to their sources, plus one
+test per result class per tool. A class that cannot be produced on demand is a class that
+cannot be demonstrated at the defence.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+
+from server.__main__ import build_server
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+
+PROFILE = {"sex": "male", "age_years": 33, "height_cm": 181, "weight_kg": 78, "goal": "lose"}
+SUPPLEMENT_PROFILE = {"age_years": 33, "sex": "male"}
+INTAKE = {"kcal": 1410, "protein_g": 92, "fat_g": 58, "carb_g": 121, "fiber_g": 19}
+
+# The dirty demo day. Named once, here, as data — never inside a condition in tool code.
+DIRTY_DAY = "2026-08-23"
+
+
+@pytest.fixture(scope="module")
+def server():
+    return build_server()
+
+
+def call(server, name: str, args: dict):
+    """Invoke a tool, returning (is_error, structured_content)."""
+    try:
+        result = asyncio.run(server.call_tool(name, args))
+    except Exception:
+        return True, None
+    return result.is_error, result.structured_content
+
+
+# ─── resolve_food_entries ────────────────────────────────────────────────────
+
+
+def test_catalog_dish_macros_come_from_components(server) -> None:
+    """The contract example in SPEC 5.1, recomputed end to end through the tool."""
+    err, out = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "рибні котлетки зі спагеті", "fraction": 0.5}],
+        "sources": ["office_catalog"],
+    })
+    assert not err
+    entry = out["entries"][0]
+    assert entry["resolved_id"] == "office:0142"
+    assert entry["grams"] == pytest.approx(110.5)
+    assert entry["provenance"] == "estimated_from_components"
+    assert round(entry["macros"]["kcal"]) == 202
+    assert entry["components_used"], "macros without components would be a stored total"
+
+
+def test_claimed_versus_computed_delta_fires(server) -> None:
+    """The one check `macros_claimed` feeds. It must never be an answer path."""
+    _, out = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "рибні котлетки зі спагеті"}],
+        "sources": ["office_catalog"],
+    })
+    codes = {w["code"] for w in out["warnings"]}
+    assert "CLAIMED_VS_COMPUTED_DELTA" in codes
+
+
+def test_implausible_portion_is_flagged_not_rejected(server) -> None:
+    """300 g of olive oil resolves; it is the warning that carries the judgement."""
+    _, out = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "оливкова олія 300 г"}],
+        "sources": ["usda_local"],
+    })
+    assert out["entries"], "a suspicious portion is still resolvable"
+    assert "IMPLAUSIBLE_PORTION" in {w["code"] for w in out["warnings"]}
+
+
+def test_generic_portion_layer_resolves_a_handful(server) -> None:
+    """Ukrainian portion word, generic layer, declared estimate — all three in one line."""
+    _, out = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "жменя кешʼю"}],
+        "sources": ["usda_local"],
+    })
+    assert out["entries"][0]["grams"] == pytest.approx(30.0)
+
+
+def test_unknown_unit_is_one_entry_not_the_whole_call(server) -> None:
+    """`1 авокадо` names the food unambiguously; what is unknown is what "1" weighs."""
+    _, out = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "авокадо 1"}, {"raw_text": "оливкова олія 50 г"}],
+        "sources": ["usda_local"],
+    })
+    assert len(out["entries"]) == 1, "the other entry must still resolve"
+    unresolved = out["unresolved"][0]
+    assert unresolved["reason"] == "PORTION_UNKNOWN"
+    assert unresolved["candidates"], "a miss still offers what it did recognise"
+
+
+def test_micros_carry_basis_and_the_food_pool(server) -> None:
+    """This output is the supplement tool's `food_micronutrients` input.
+
+    Without a correct basis on every amount, the whole ul_scope construction collapses:
+    a food contribution in RAE cannot be added to a limit written in preformed retinol.
+    """
+    _, out = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "морква 100 г"}],
+        "sources": ["usda_local"],
+    })
+    micros = out["entries"][0]["micros"]
+    assert micros, "a USDA-resolved food must report micronutrients"
+    for amount in micros.values():
+        assert amount["basis"], "an amount without a basis cannot be compared to a limit"
+        assert amount["pool"] == "food"
+
+
+def test_absent_nutrient_degrades_rather_than_counting_zero(server) -> None:
+    """The local carrier of the partial-degradation class — it survives dropping T29."""
+    _, out = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "рибні котлетки зі спагеті"}],
+        "sources": ["office_catalog"],
+    })
+    assert out["degraded"] is True
+    assert "COMPONENT_MISSING" in {e["code"] for e in out["errors"]}
+    assert out["coverage"] < 1.0, "coverage must show that something was missing"
+
+
+def test_persist_without_a_date_is_a_failure(server) -> None:
+    err, _ = call(server, "resolve_food_entries", {
+        "entries": [{"raw_text": "boiled egg"}], "persist": True,
+    })
+    assert err
+
+
+# ─── evaluate_daily_energy_model ─────────────────────────────────────────────
+
+
+def test_reconciled_is_the_default_and_reproduces_the_contract_example(server) -> None:
+    """No policy passed, so this exercises the default path on a day that has a cycle.
+
+    Every number here traces to a source: weight to the profile argument, duration and
+    total to the Whoop CSV, the deficit to the recovery threshold.
+    """
+    err, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+    })
+    assert not err
+    assert out["policy_effective"]["expenditure_model"] == "reconciled"
+    assert out["cycle_source"] == "whoop_cycle"
+
+    spend = out["expenditure"]
+    assert spend["cycle_hours"] == pytest.approx(23.33, abs=0.01)
+    assert round(spend["bmr_kcal"]) == 1703
+    assert round(spend["whoop_total_kcal"]) == 2180
+    assert round(spend["activity_residual_kcal"]) == 477
+    assert round(spend["tdee_kcal"]) == 2180, "the Whoop total is the TDEE, not an addend"
+    assert spend["bmr_basis"]["prorated_to_cycle"] is True
+    assert spend["bmr_basis"]["weight_source"] == "profile_arg"
+
+    assert out["target"]["deficit_kcal_applied"] == 250
+    assert out["target"]["reason"] == "low_recovery"
+    assert out["target"]["recovery_pct"] == 38
+    assert out["remaining"]["kcal"] == pytest.approx(520)
+    assert "PROTEIN_FLOOR_BREACH" in {f["code"] for f in out["flags"]}
+
+
+def test_whoop_total_is_never_added_to_a_basal_estimate(server) -> None:
+    """The 1.7x error, asserted directly rather than trusted.
+
+    If TDEE ever exceeds the Whoop total under `reconciled`, a basal estimate has been
+    added on top of a figure that already includes one.
+    """
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+    })
+    spend = out["expenditure"]
+    assert spend["tdee_kcal"] <= spend["whoop_total_kcal"] + 1e-6
+    assert spend["bmr_kcal"] + spend["activity_residual_kcal"] == pytest.approx(spend["tdee_kcal"], abs=1.0)
+
+
+def test_high_recovery_day_keeps_the_default_deficit(server) -> None:
+    """The clean day, and the reason the threshold is visible in data rather than code."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": "2026-08-22", "profile": PROFILE, "intake": INTAKE,
+    })
+    assert out["target"]["recovery_pct"] >= 45
+    assert out["target"]["deficit_kcal_applied"] == 500
+    assert out["target"]["reason"] == "default"
+
+
+def test_policy_effective_echoes_every_field(server) -> None:
+    """"Change one config value" is only answerable if every default is visible."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+    })
+    effective = out["policy_effective"]
+    for field in (
+        "expenditure_model", "target_deficit_kcal", "low_recovery_deficit_kcal",
+        "recovery_threshold_pct", "protein_floor_g_per_kg", "underlog_ratio",
+        "trend_window_days", "energy_density_kcal_per_kg", "strict_cycles",
+    ):
+        assert field in effective, field
+    assert effective["energy_density_kcal_per_kg"] == 7700
+    assert effective["strict_cycles"] is False
+
+
+def test_lowering_the_threshold_changes_the_deficit(server) -> None:
+    """The rehearsed configuration variation: one field, and the numbers move."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "policy": {"recovery_threshold_pct": 30},
+    })
+    assert out["target"]["deficit_kcal_applied"] == 500
+    assert out["target"]["reason"] == "default"
+
+
+def test_incomplete_profile_refuses_rather_than_averaging(server) -> None:
+    err, _ = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY,
+        "profile": {k: v for k, v in PROFILE.items() if k != "height_cm"},
+        "intake": INTAKE,
+    })
+    assert err, "a missing profile field must not be filled with a population mean"
+
+
+def test_a_day_without_a_cycle_is_a_failure_not_a_zero(server) -> None:
+    """SPEC 5.2 lists WHOOP_DAY_MISSING under error conditions, with mifflin_only as the fallback."""
+    err, _ = call(server, "evaluate_daily_energy_model", {
+        "date": "2026-01-15", "profile": PROFILE, "intake": INTAKE,
+    })
+    assert err
+
+    err, out = call(server, "evaluate_daily_energy_model", {
+        "date": "2026-01-15", "profile": PROFILE, "intake": INTAKE,
+        "policy": {"expenditure_model": "mifflin_only"},
+    })
+    assert not err, "the fallback the contract names must actually work"
+    assert out["cycle_source"] == "mifflin_fallback"
+    assert out["reconciliation"] is None, "no history is an empty success, not a failure"
+
+
+# ─── check_supplement_stack ──────────────────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def demo_stack() -> list[dict]:
+    return json.loads((DATA / "supplements.json").read_text(encoding="utf-8"))["demo_stack"]["entries"]
+
+
+@pytest.fixture(scope="module")
+def stack_result(server, demo_stack) -> dict:
+    err, out = call(server, "check_supplement_stack", {
+        "intake": demo_stack, "profile": SUPPLEMENT_PROFILE, "window_days": 1,
+    })
+    assert not err
+    return out
+
+
+def test_all_six_violation_codes_have_input(stack_result: dict) -> None:
+    """T23 designed the stack for this; here the tool has to agree."""
+    codes = {v["code"] for v in stack_result["violations"]}
+    assert {
+        "UL_EXCEEDED", "NUTRIENT_OVERLAP", "ABSORPTION_CONFLICT",
+        "ABSORPTION_SYNERGY", "FAT_SOLUBLE_NO_FAT", "TIMING_CONFLICT",
+    } <= codes
+
+
+def test_magnesium_violation_quotes_its_own_footnote(stack_result: dict) -> None:
+    """The answer to "where did 350 come from" is a string, not a citation-shaped gesture."""
+    violation = next(
+        v for v in stack_result["violations"]
+        if v["code"] == "UL_EXCEEDED" and v["nutrient"] == "magnesium"
+    )
+    assert violation["observed"] == 400
+    assert violation["limit"] == 350
+    assert violation["ul_scope"] == "PHARMACOLOGICAL_ONLY"
+    assert "pharmacological agent only" in violation["footnote_verbatim"]
+    assert "not meant to apply to individuals" in violation["exclusion_clause"]
+
+
+def test_folate_is_within_limits_on_the_basis_the_limit_uses(stack_result: dict) -> None:
+    """The trap, closed. 800 mcg folic acid is fine; 1360 mcg DFE would look like 136%."""
+    folate = next(w for w in stack_result["within_limits"] if w["nutrient"] == "folate")
+    assert round(folate["headroom_pct"]) == 20
+
+    accumulators = {
+        (a["nutrient"], a["basis"]): a["amount"] for a in stack_result["accumulators"]
+    }
+    assert accumulators[("folate", "folic_acid")] == 800
+    assert accumulators[("folate", "dfe")] == pytest.approx(1360)
+    assert not [
+        v for v in stack_result["violations"]
+        if v["code"] == "UL_EXCEEDED" and v["nutrient"] == "folate"
+    ], "comparing DFE to the limit would produce this violation"
+
+
+def test_carotenoids_accumulate_separately_and_are_never_scored(stack_result: dict) -> None:
+    accumulators = {
+        (a["nutrient"], a["basis"]): a["amount"] for a in stack_result["accumulators"]
+    }
+    assert accumulators[("vitamin_a", "preformed_retinol")] == 750
+    assert accumulators[("vitamin_a", "carotenoid")] == 1800
+    assert accumulators[("vitamin_a", "rae")] == pytest.approx(1650)
+    assert not [
+        v for v in stack_result["violations"]
+        if v["code"] == "UL_EXCEEDED" and v["nutrient"] == "vitamin_a"
+    ]
+
+
+def test_total_scope_limits_block_without_a_food_contribution(stack_result: dict) -> None:
+    """Refusing beats comparing a supplemental total against a whole-diet limit."""
+    blocked = {s["nutrient"]: s["reason"] for s in stack_result["scope_blocked"]}
+    assert blocked["zinc"] == "TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION"
+    assert not [
+        v for v in stack_result["violations"]
+        if v["code"] == "UL_EXCEEDED" and v["nutrient"] == "zinc"
+    ], "supplemental zinc alone exceeds 40 mg, and scoring it anyway would be wrong"
+
+
+def test_food_contribution_unblocks_the_total_scope_limit(server, demo_stack) -> None:
+    """The other half of the previous test: with the contribution, the rule evaluates."""
+    err, out = call(server, "check_supplement_stack", {
+        "intake": demo_stack,
+        "profile": SUPPLEMENT_PROFILE,
+        "food_micronutrients": {
+            "zinc": {"amount": 8.0, "unit": "mg", "basis": "as_nutrient", "pool": "food"}
+        },
+        "window_days": 1,
+    })
+    assert not err
+    assert "zinc" not in {s["nutrient"] for s in out["scope_blocked"]}
+    zinc = next(v for v in out["violations"] if v["code"] == "UL_EXCEEDED" and v["nutrient"] == "zinc")
+    assert zinc["observed"] == pytest.approx(53.0), "45 supplemental + 8 from food"
+
+
+def test_epa_dha_has_no_reference_rather_than_a_violation(stack_result: dict) -> None:
+    assert "epa_dha" in stack_result["no_reference"]
+
+
+def test_adherence_is_null_for_a_single_day(stack_result: dict) -> None:
+    assert stack_result["adherence"] is None
+
+
+def test_evidence_tier_filter_reads_by_tier_number(server, demo_stack) -> None:
+    """Pins the specified reading, and documents that the name points the other way.
+
+    `evidence_tier_min` filters arithmetically on the tier *number*, so raising it keeps
+    the weaker tiers and drops the stronger ones. That is the only reading consistent with
+    the schema's own "default 1 reports every tier" — the opposite reading would make the
+    default emit tier 1 alone and silence four of the six codes.
+
+    The consequence is a genuine wart: a caller who wants "only the rules worth acting on"
+    would reach for a high value and lose the one tier-1 clinical-outcome rule. The
+    behaviour matches the declared contract, so it is pinned here rather than quietly
+    changed; whether the contract should be reworded is a separate decision.
+    """
+    _, everything = call(server, "check_supplement_stack", {
+        "intake": demo_stack, "profile": SUPPLEMENT_PROFILE, "evidence_tier_min": 1,
+    })
+    _, raised = call(server, "check_supplement_stack", {
+        "intake": demo_stack, "profile": SUPPLEMENT_PROFILE, "evidence_tier_min": 2,
+    })
+    assert len(raised["violations"]) < len(everything["violations"])
+    assert {v["evidence_tier"] for v in everything["violations"]} >= {1, 2, 3}, (
+        "the default must report every tier, each labelled with its endpoint"
+    )
+
+    # Interaction rules are what the filter applies to. Limit comparisons and overlaps are
+    # not evidence-tiered claims — a published upper limit is not a rule about an
+    # interaction — so they report regardless, and dropping them because the caller asked
+    # for weaker evidence would be the wrong behaviour.
+    interaction_codes = {"ABSORPTION_CONFLICT", "ABSORPTION_SYNERGY", "FAT_SOLUBLE_NO_FAT", "TIMING_CONFLICT"}
+    filtered = [v for v in raised["violations"] if v["code"] in interaction_codes]
+    assert filtered, "the interaction rules should not all have been filtered away"
+    assert all(v["evidence_tier"] >= 2 for v in filtered)
+    assert [v for v in raised["violations"] if v["code"] == "UL_EXCEEDED"], (
+        "a limit comparison must survive any tier filter"
+    )
+
+
+def test_clinician_override_removes_a_nutrient_from_scoring(server, demo_stack) -> None:
+    """Upper limits do not apply under medical supervision; the schema says so out loud."""
+    _, out = call(server, "check_supplement_stack", {
+        "intake": demo_stack, "profile": SUPPLEMENT_PROFILE,
+        "clinician_override": ["magnesium"],
+    })
+    assert not [
+        v for v in out["violations"]
+        if v["code"] == "UL_EXCEEDED" and v["nutrient"] == "magnesium"
+    ]
+
+
+def test_vitamin_e_in_iu_without_a_form_is_unconvertible(server) -> None:
+    """0.67 vs 0.45 mg per IU is not one constant, so the form cannot be optional."""
+    err, _ = call(server, "check_supplement_stack", {
+        "intake": [{
+            "ad_hoc": {"nutrient": "vitamin_e", "amount": 400, "unit": "iu"},
+            "dose": 1, "unit": "capsule",
+        }],
+        "profile": SUPPLEMENT_PROFILE,
+    })
+    assert err
