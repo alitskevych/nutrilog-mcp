@@ -192,7 +192,27 @@ class StubModel:
         for flag in energy.get("flags") or []:
             lines.append(f"- {flag['code']}: {flag['detail']}")
         flag_codes = {flag["code"] for flag in energy.get("flags") or []}
-        if energy and energy.get("reconciliation") is None and "TREND_WINDOW_TOO_SHORT" not in flag_codes:
+        calibration = energy.get("reconciliation")
+        if calibration:
+            # The one number in the whole run that the formula cannot produce: the scale
+            # disagreeing with the arithmetic. Reported with its own sign convention spelled
+            # out, because «+103» alone reads as a surplus rather than as a model error.
+            residual = calibration["residual_kcal_per_day"]
+            lines.append(
+                f"- Калібрування трендом ваги: спостережено "
+                f"{calibration['observed_trend_kg_per_week']:+.2f} кг/тиж проти "
+                f"{calibration['predicted_trend_kg_per_week']:+.2f} обіцяних планом за "
+                f"{calibration['days_used']} дн. — розходження {residual:+.0f} ккал/добу "
+                f"(довіра {calibration['confidence']}), тобто "
+                + (
+                    "витрати завищені, лог занижений або план не виконувався"
+                    if residual > 0
+                    else "тренд іде швидше за план: витрати занижені або лог завищений"
+                    if residual < 0
+                    else "тренд і план сходяться"
+                )
+            )
+        elif energy and "TREND_WINDOW_TOO_SHORT" not in flag_codes:
             lines.append("- Калібрування за трендом ваги не робилось")
 
         resolved = facts.get("resolved") or {}

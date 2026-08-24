@@ -17,7 +17,7 @@ Regenerate with `make gen-docs`. Do not edit the generated rows here — edit th
 
 | | |
 |---|---|
-| Generated at | 2026-08-24T13:33:31+00:00 |
+| Generated at | 2026-08-24T15:16:36+00:00 |
 | Endpoint | `http://127.0.0.1:8931/mcp` |
 | Negotiated revision | `2026-07-28` via `server/discover` |
 | Tools | 4 |
@@ -341,6 +341,7 @@ lifted into the schema as an optional input with a documented default.
 | `profile` | EnergyProfile | **yes** | — |
 | `intake` | IntakeTotals | **yes** | — |
 | `policy` | EnergyPolicy | no | `default`: {"expenditure_model": "reconciled", "target_deficit_kcal": 500, "low_recovery_deficit_kcal": 250, "recovery_threshold_pct": 45, "protein_floor_g_per_kg": 1.8, "underlog_ratio": 0.9, "trend_window_days": 14, "energy_density_kcal_per_kg": 7700.0, "strict_cycles": false} |
+| `weight_series` | array[$ref][WeightPoint] | no | `default`: [] |
 
 **Nested models**
 
@@ -383,6 +384,13 @@ lifted into the schema as an optional input with a documented default.
 | `fiber_g` | number | **yes** | `minimum`: 0 |
 
 `Sex` — enum: `male`, `female`
+
+`WeightPoint`
+
+| Field | Type | Required | Constraints / default |
+|---|---|---|---|
+| `date` | string | **yes** | `pattern`: `^\d{4}-\d{2}-\d{2}$` |
+| `weight_kg` | number | **yes** | `minimum`: 35, `maximum`: 250 |
 
 ### Output schema
 
@@ -500,8 +508,11 @@ lifted into the schema as an optional input with a documented default.
 
 **Empty success:**
 
-- `reconciliation: null` with `TREND_WINDOW_TOO_SHORT` — history shorter than
-  `trend_window_days`. An absent block with a reason, not a zero.
+- `reconciliation: null` with `TREND_WINDOW_TOO_SHORT` — fewer than two weigh-ins inside
+  `trend_window_days`, or a span under a week between the earliest and latest. An absent
+  block with a reason, not a zero. The span floor is physiological rather than statistical:
+  daily weight swings are the same size as a week of real change, so a slope fitted across
+  three days describes the noise.
 - `TWO_CYCLES_FOR_DATE` — the same data state as `WHOOP_CYCLE_AMBIGUOUS`, but with
   `strict_cycles` at its default of `false`: the longest cycle is used and the flag is
   raised. One state, two documented reactions, and the parameter says which one applies.
@@ -523,7 +534,13 @@ The full trace, asserted in `tests/test_tool_behaviour.py`.
 → {"date": "2026-08-23",
    "profile": {"sex": "male", "age_years": 33, "height_cm": 181,
                "weight_kg": 78, "goal": "lose"},
-   "intake": {"kcal": 1410, "protein_g": 92, "fat_g": 58, "carb_g": 121, "fiber_g": 19}}
+   "intake": {"kcal": 1410, "protein_g": 92, "fat_g": 58, "carb_g": 121, "fiber_g": 19},
+   "weight_series": [{"date": "2026-08-10", "weight_kg": 78.9},
+                     {"date": "2026-08-13", "weight_kg": 78.7},
+                     {"date": "2026-08-16", "weight_kg": 78.5},
+                     {"date": "2026-08-19", "weight_kg": 78.3},
+                     {"date": "2026-08-22", "weight_kg": 78.1},
+                     {"date": "2026-08-23", "weight_kg": 78.0}]}
 ```
 
 ```json
@@ -533,8 +550,12 @@ The full trace, asserted in `tests/test_tool_behaviour.py`.
                    "tdee_kcal": 2180.0, "unit_detected": "kcal",
                    "cycle_hours": 23.33,
                    "bmr_basis": {"weight_kg_used": 78.0,
-                                 "weight_source": "profile_arg",
+                                 "weight_source": "profile_series",
                                  "prorated_to_cycle": true}},
+   "reconciliation": {"observed_trend_kg_per_week": -0.48,
+                      "predicted_trend_kg_per_week": -0.45,
+                      "residual_kcal_per_day": -33.0,
+                      "days_used": 13, "confidence": "medium"},
    "target": {"deficit_kcal_applied": 250, "reason": "low_recovery", "recovery_pct": 38},
    "remaining": {"kcal": 520.0, "protein_g": 48.0, "fiber_g": 11.0},
    "flags": [{"code": "PROTEIN_FLOOR_BREACH",
@@ -555,11 +576,29 @@ Every number traces to a source:
   500 becomes **250**.
 - **remaining** — 2180 − 1410 − 250 = **520**.
 - **protein floor** — `protein_floor_g_per_kg: 1.8` x 78 = 140 g against 92 g logged.
+- **observed trend** — least squares over the six weigh-ins, 78.9 kg down to 78.0 kg across
+  13 days = **−0.48** kg/week. Least squares rather than last-minus-first: two weigh-ins
+  would carry the whole estimate, and day-to-day weight noise is larger than a week of real
+  change.
+- **predicted trend** — the declared plan, `target_deficit_kcal: 500` x 7 ÷ 7700 = **−0.45**
+  kg/week. The standing target, not this day's applied deficit of 250 and not this day's
+  balance: the weight window is a fortnight wide and the intake argument is one day, so
+  extrapolating the day produces an artefact — on the demo day 2026-08-24 it reported a
+  predicted *gain* of 0.68 kg/week and a residual near −1300 kcal/day. A standing policy
+  holds across the window by construction.
+- **residual** — (0.45 − 0.48) kg/week x `energy_density_kcal_per_kg: 7700` ÷ 7 = **−33**
+  kcal/day, computed from the published rounded trends so the output closes on itself. Both
+  trends are negative while losing, so *losing slower than the plan promises* puts
+  `observed` above `predicted` — the positive case. This one is negative: the scale is
+  running 33 kcal/day ahead of the plan. Three causes, and the block does not choose between
+  them — expenditure overstated, log understated, or the plan not followed. It is the one
+  number in the tool that no formula produces: it needs a scale.
 
 The example's `intake` is a representative input rather than the demo day's own total: it is
 chosen so one call shows both `PROTEIN_FLOOR_BREACH` and `UNDERLOG_SUSPECTED`. The dirty day
-itself resolves to 1670 kcal and 85.1 g of protein, which gives the same protein breach and
-a remainder of 260.
+itself resolves to 1552 kcal and 69.4 g of protein — two of its six entries stay unresolved,
+and an entry with no known portion contributes nothing rather than an invented estimate —
+which gives the same protein breach and a remainder of 378.
 
 ---
 

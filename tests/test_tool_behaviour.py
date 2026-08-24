@@ -251,6 +251,179 @@ def test_a_day_without_a_cycle_is_a_failure_not_a_zero(server) -> None:
     assert out["reconciliation"] is None, "no history is an empty success, not a failure"
 
 
+# ─── evaluate_daily_energy_model: калібрування трендом ваги ──────────────────
+
+# The series as `demo-vault/profile.md` publishes it. Copied rather than read from the
+# note: the tool is not allowed to know that the vault exists, and a test that reads the
+# note to build the argument would hide exactly the boundary it should be proving.
+WEIGHT_SERIES = [
+    {"date": "2026-08-10", "weight_kg": 78.9},
+    {"date": "2026-08-13", "weight_kg": 78.7},
+    {"date": "2026-08-16", "weight_kg": 78.5},
+    {"date": "2026-08-19", "weight_kg": 78.3},
+    {"date": "2026-08-22", "weight_kg": 78.1},
+    {"date": "2026-08-23", "weight_kg": 78.0},
+]
+
+
+def test_a_weight_series_fills_the_calibration_block(server) -> None:
+    """Reconciliation is a computed block, not a documented one.
+
+    It was `null` for every input the tool accepted until the series became an argument,
+    which made `TrendConfidence`, `WeightSource.PROFILE_SERIES` and the whole
+    `Reconciliation` model unreachable while SPEC 5.2 printed a filled example of them.
+    """
+    err, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": WEIGHT_SERIES,
+    })
+    assert not err
+    trend = out["reconciliation"]
+    assert trend is not None
+    assert trend["observed_trend_kg_per_week"] == pytest.approx(-0.48, abs=0.01)
+    assert trend["days_used"] == 13, "span from the first to the last weigh-in, not the count"
+    assert trend["confidence"] == "medium"
+    assert "TREND_WINDOW_TOO_SHORT" not in {f["code"] for f in out["flags"]}
+
+
+def test_every_calibration_number_is_derivable_from_the_output(server) -> None:
+    """The rehearsed trace in SPEC 5.2, asserted rather than trusted.
+
+    Both trends and the residual have to close against the rest of the payload, because
+    the defence answer to «where did that number come from» is arithmetic on numbers that
+    are on screen.
+    """
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": WEIGHT_SERIES,
+    })
+    trend = out["reconciliation"]
+    effective = out["policy_effective"]
+    density = effective["energy_density_kcal_per_kg"]
+    plan = effective["target_deficit_kcal"]
+    assert trend["predicted_trend_kg_per_week"] == pytest.approx(-plan * 7 / density, abs=0.01)
+    expected = (trend["observed_trend_kg_per_week"] - trend["predicted_trend_kg_per_week"]) * density / 7
+    assert trend["residual_kcal_per_day"] == pytest.approx(round(expected), abs=1.0)
+
+
+def test_the_plan_is_the_standing_target_not_this_day_s_applied_deficit(server) -> None:
+    """A low-recovery day cuts the deficit; it does not rewrite the plan.
+
+    The applied deficit is a per-day adjustment, so extrapolating it across a fortnight
+    would report a plan nobody declared — and on a surplus day it produces a confident
+    absurdity (a predicted *gain* of 0.68 kg/week and a residual near −1300 kcal/day).
+    """
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": WEIGHT_SERIES,
+    })
+    assert out["target"]["deficit_kcal_applied"] == 250, "the low-recovery branch did fire"
+    assert out["policy_effective"]["target_deficit_kcal"] == 500
+    assert out["reconciliation"]["predicted_trend_kg_per_week"] == pytest.approx(-0.45, abs=0.01)
+
+
+def test_a_slower_than_planned_loss_gives_a_positive_residual(server) -> None:
+    """The sign convention, stated in exactly one place and asserted here.
+
+    Both trends are negative while losing, so «losing slower than the plan promises» is
+    the observed trend sitting *above* the predicted one — the positive case: expenditure
+    overstated, log understated, or the plan not followed.
+    """
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        # Half the loss the declared 500 kcal deficit promises.
+        "weight_series": [
+            {"date": "2026-08-10", "weight_kg": 78.4},
+            {"date": "2026-08-16", "weight_kg": 78.2},
+            {"date": "2026-08-23", "weight_kg": 78.0},
+        ],
+    })
+    trend = out["reconciliation"]
+    assert trend["observed_trend_kg_per_week"] > trend["predicted_trend_kg_per_week"]
+    assert trend["residual_kcal_per_day"] > 0
+
+
+def test_a_faster_than_planned_loss_gives_a_negative_residual(server) -> None:
+    """The mirror image, so the sign is a computed direction and not a fixed sentence."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": [
+            {"date": "2026-08-10", "weight_kg": 80.0},
+            {"date": "2026-08-16", "weight_kg": 79.1},
+            {"date": "2026-08-23", "weight_kg": 78.0},
+        ],
+    })
+    trend = out["reconciliation"]
+    assert trend["observed_trend_kg_per_week"] < trend["predicted_trend_kg_per_week"]
+    assert trend["residual_kcal_per_day"] < 0
+
+
+def test_a_short_span_is_an_empty_success_with_a_named_reason(server) -> None:
+    """Two weigh-ins three days apart: the arithmetic works, the physiology does not."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": [
+            {"date": "2026-08-20", "weight_kg": 78.6},
+            {"date": "2026-08-23", "weight_kg": 78.0},
+        ],
+    })
+    assert out["reconciliation"] is None
+    short = [f for f in out["flags"] if f["code"] == "TREND_WINDOW_TOO_SHORT"]
+    assert short and "2 вимірювань" in short[0]["detail"]
+
+
+def test_measurements_outside_the_window_are_ignored_not_rejected(server) -> None:
+    """A note carries the whole series; the window is the tool's business, not the note's."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": [
+            {"date": "2026-01-01", "weight_kg": 95.0},   # before the window
+            {"date": "2026-12-31", "weight_kg": 60.0},   # after the evaluated day
+            *WEIGHT_SERIES,
+        ],
+    })
+    trend = out["reconciliation"]
+    assert trend["observed_trend_kg_per_week"] == pytest.approx(-0.48, abs=0.01)
+    assert out["expenditure"]["bmr_basis"]["weight_kg_used"] == 78.0, "no looking ahead"
+
+
+def test_the_trend_is_not_the_difference_between_the_endpoints(server) -> None:
+    """Least squares over the window, so one noisy weigh-in cannot carry the estimate.
+
+    The last point here is 1.5 kg of water above the trend the other five describe.
+    Endpoint arithmetic would report gaining; the slope still reports losing.
+    """
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": [*WEIGHT_SERIES[:-1], {"date": "2026-08-23", "weight_kg": 79.5}],
+    })
+    assert out["reconciliation"]["observed_trend_kg_per_week"] < 0
+
+
+def test_a_dated_measurement_outranks_the_undated_profile_field(server) -> None:
+    """And the disagreement is announced, not absorbed."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": [
+            {"date": "2026-08-16", "weight_kg": 84.0},
+            {"date": "2026-08-23", "weight_kg": 83.0},
+        ],
+    })
+    basis = out["expenditure"]["bmr_basis"]
+    assert basis["weight_source"] == "profile_series"
+    assert basis["weight_kg_used"] == 83.0
+    assert "WEIGHT_SOURCE_DISAGREEMENT" in {f["code"] for f in out["flags"]}
+
+
+def test_a_series_that_agrees_with_the_profile_raises_no_flag(server) -> None:
+    """Within 2 kg is weight noise, and a flag on noise trains the reader to ignore flags."""
+    _, out = call(server, "evaluate_daily_energy_model", {
+        "date": DIRTY_DAY, "profile": PROFILE, "intake": INTAKE,
+        "weight_series": WEIGHT_SERIES,
+    })
+    assert "WEIGHT_SOURCE_DISAGREEMENT" not in {f["code"] for f in out["flags"]}
+
+
 # ─── check_supplement_stack ──────────────────────────────────────────────────
 
 

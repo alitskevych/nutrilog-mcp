@@ -136,6 +136,45 @@ def _profile_args(inputs: dict) -> dict:
     return coerced
 
 
+# The nine policy constants the energy tool accepts, with the type each one is declared
+# as. Named here rather than forwarded wholesale: the profile note is a hand-written table,
+# so an unknown key in it is a typo, and a strict schema would turn that typo into a failed
+# run instead of a defaulted field.
+POLICY_FIELDS = {
+    "expenditure_model": str,
+    "target_deficit_kcal": int,
+    "low_recovery_deficit_kcal": int,
+    "recovery_threshold_pct": int,
+    "protein_floor_g_per_kg": float,
+    "underlog_ratio": float,
+    "trend_window_days": int,
+    "energy_density_kcal_per_kg": float,
+    "strict_cycles": bool,
+}
+
+
+def _policy_args(inputs: dict) -> dict:
+    """Forward the policy the user declared in their note, field by field.
+
+    Every one of these is optional with a documented default, so omitting the argument
+    would still produce a plausible-looking run — and that is exactly the trap. The
+    defaults were chosen to match this profile note, so a run that ignores the note agrees
+    with it by coincidence, and «change one line in profile.md» changes nothing. Passing
+    them is what makes the note load-bearing.
+    """
+    policy = inputs.get("policy") or {}
+    coerced = {}
+    for field_name, kind in POLICY_FIELDS.items():
+        if field_name not in policy:
+            continue
+        value = policy[field_name]
+        try:
+            coerced[field_name] = value if kind is bool else kind(value)
+        except (TypeError, ValueError):
+            coerced[field_name] = value  # let the schema reject it verbatim
+    return coerced
+
+
 def _macro_totals(resolved: dict) -> dict:
     """Day totals from resolved entries only.
 
@@ -277,6 +316,10 @@ def build_graph(call: ToolCaller, model: Model, pantry: list[dict]):
                 "date": state["date"],
                 "profile": _profile_args(state["inputs"]),
                 "intake": _macro_totals(state["resolved"]),
+                "policy": _policy_args(state["inputs"]),
+                # Whoop publishes no weight column, so the observed trend has exactly one
+                # source: the dated table in the profile note, read through Obsidian.
+                "weight_series": state["inputs"].get("weight_series") or [],
             },
         )
         return {
@@ -285,6 +328,14 @@ def build_graph(call: ToolCaller, model: Model, pantry: list[dict]):
                 f"energy: tdee {result['expenditure']['tdee_kcal']:.0f}, "
                 f"deficit {result['target']['deficit_kcal_applied']} "
                 f"({result['target']['reason']}), remaining {result['remaining']['kcal']:.0f}"
+                + (
+                    ""
+                    if not result.get("reconciliation")
+                    else f", trend {result['reconciliation']['observed_trend_kg_per_week']:+.2f} "
+                    f"vs {result['reconciliation']['predicted_trend_kg_per_week']:+.2f} кг/тиж "
+                    f"→ residual {result['reconciliation']['residual_kcal_per_day']:+.0f} ккал/добу "
+                    f"({result['reconciliation']['confidence']})"
+                )
             ],
         }
 

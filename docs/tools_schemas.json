@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-08-24T13:33:31+00:00",
+    "generated_at": "2026-08-24T15:16:36+00:00",
     "endpoint": "http://127.0.0.1:8931/mcp",
     "revision": "2026-07-28",
     "revision_via": "server/discover",
@@ -1121,6 +1121,31 @@
             ],
             "title": "Sex",
             "type": "string"
+          },
+          "WeightPoint": {
+            "additionalProperties": false,
+            "description": "Одне датоване вимірювання ваги з `profile.md`.\n\nWhoop ваги не публікує — перевірено на реальному експорті, колонки немає ні в\nодному з чотирьох файлів. Тому серія живе у vault і доїжджає типізованим\nаргументом; межа «власний сервер ніколи не читає vault» лишається без винятку.\n\nДатована пара, а не голий список чисел: калібрування трендом ділить різницю ваг\nна різницю дат, і без дат знаменника не існує. Нерівномірні інтервали — норма\n(людина не важиться щодня), і саме тому кожна точка несе свою дату.",
+            "properties": {
+              "date": {
+                "description": "Date of the measurement, YYYY-MM-DD. Measurements after the evaluated date are ignored rather than rejected: a series copied from a note may legitimately run past the day being evaluated.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "title": "Date",
+                "type": "string"
+              },
+              "weight_kg": {
+                "description": "Measured body weight in kilograms.",
+                "maximum": 250,
+                "minimum": 35,
+                "title": "Weight Kg",
+                "type": "number"
+              }
+            },
+            "required": [
+              "date",
+              "weight_kg"
+            ],
+            "title": "WeightPoint",
+            "type": "object"
           }
         },
         "properties": {
@@ -1152,6 +1177,15 @@
               "strict_cycles": false
             },
             "description": "User-declared deficit policy. Every field is optional and defaulted; the defaults in force are echoed back in `policy_effective`."
+          },
+          "weight_series": {
+            "default": [],
+            "description": "Dated weight measurements from the user's profile note, used to calibrate the model against the observed trend. Optional: an empty series is not an error, it yields `reconciliation: null` plus a TREND_WINDOW_TOO_SHORT flag. Whoop publishes no weight column at all, so this is the only source of an observed trend.",
+            "items": {
+              "$ref": "#/$defs/WeightPoint"
+            },
+            "title": "Weight Series",
+            "type": "array"
           }
         },
         "required": [
@@ -1447,32 +1481,32 @@
           },
           "Reconciliation": {
             "additionalProperties": false,
-            "description": "Калібрування моделі спостереженим трендом ваги — те, чого формула не скаже.\n\nПозитивний `residual_kcal_per_day` означає, що тренд повільніший за передбачений\nіз балансу: або витрати завищені, або логування занижене на цю величину.",
+            "description": "Калібрування моделі спостереженим трендом ваги — те, чого формула не скаже.\n\nПозитивний `residual_kcal_per_day` означає, що тренд повільніший за обіцяний планом.\n\nПередбачена сторона — **оголошений план**, а не баланс цього дня. Історії\nспоживання у вхідному контракті немає (а читати її з леджера означало б дати цьому\nтулісу друге джерело даних і зламати «side effects: none»), і екстраполювати один\nдень на вікно означало б публікувати артефакт: один день переїдання дає «+0.68\nкг/тиж» і залишок під −1300 ккал/добу — впевнене число ні про що.\n\n`policy_effective.target_deficit_kcal` такої проблеми не має: це стала політика, яка\nдіє на все вікно за побудовою. Тому залишок відповідає на питання, варте відповіді, —\n**чи дає план той тренд, який обіцяє**. Розходження має рівно три причини, і блок не\nвибирає між ними: витрати завищені, лог занижений, або план не виконувався.",
             "properties": {
               "observed_trend_kg_per_week": {
-                "description": "Weight trend measured from the weight series over the window, kg per week. Negative means losing.",
+                "description": "Weight trend measured from `weight_series` inside the window by least squares, kg per week. Negative means losing. Least squares rather than first-versus-last: endpoints put the entire estimate on two weigh-ins, and day-to-day weight noise is larger than a week of real change.",
                 "title": "Observed Trend Kg Per Week",
                 "type": "number"
               },
               "predicted_trend_kg_per_week": {
-                "description": "Weight trend predicted from the energy balance over the same window, kg per week.",
+                "description": "Weight trend the declared plan promises: `policy_effective.target_deficit_kcal` times 7, divided by `policy_effective.energy_density_kcal_per_kg`, signed by `profile.goal`. The standing target rather than this day's applied deficit or this day's balance: a standing policy holds across the window by construction, while one day extrapolated across a fortnight produces an artefact. See the class note.",
                 "title": "Predicted Trend Kg Per Week",
                 "type": "number"
               },
               "residual_kcal_per_day": {
-                "description": "(predicted minus observed) kg per week times `policy_effective.energy_density_kcal_per_kg`, divided by 7. Positive means the model overstates expenditure or the log understates intake.",
+                "description": "(`observed_trend_kg_per_week` minus `predicted_trend_kg_per_week`) times `policy_effective.energy_density_kcal_per_kg`, divided by 7, computed from the two published trends so the block closes on itself. Both trends are negative while losing, so a loss slower than the plan promises gives a positive residual: expenditure overstated, log understated, or the plan not followed, by this many kcal per day. Negative is the mirror image, the trend running ahead of the plan.",
                 "title": "Residual Kcal Per Day",
                 "type": "number"
               },
               "days_used": {
-                "description": "Number of days with usable data inside the window.",
+                "description": "Span covered by the weight measurements inside the window, in days, from the earliest to the latest. The count of measurements is not the same thing: four weigh-ins in one week are four points across six days.",
                 "minimum": 0,
                 "title": "Days Used",
                 "type": "integer"
               },
               "confidence": {
                 "$ref": "#/$defs/TrendConfidence",
-                "description": "How much weight to put on this calibration, given window length and noise."
+                "description": "How much weight to put on this calibration. `high` needs measurements on at least half the days of the window and a span covering all but one of them; `medium` needs three measurements spanning at least a week; anything thinner is reported as `low` rather than withheld."
               }
             },
             "required": [

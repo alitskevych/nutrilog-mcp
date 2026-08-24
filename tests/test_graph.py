@@ -25,6 +25,7 @@ from agent.graph import (
     _food_micronutrients,
     _macro_totals,
     _nutrient_ceilings,
+    _policy_args,
     _profile_args,
     build_graph,
 )
@@ -120,6 +121,73 @@ def _run(responses: dict, entries: list[dict], *, model=None, inputs: dict | Non
         "entries": entries,
     }))
     return state, caller, stub
+
+
+# ─── what the note actually reaches the tool with ────────────────────────────
+
+# The policy table as `demo-vault/profile.md` publishes it, after `read_day` has typed it.
+NOTE_POLICY = {
+    "expenditure_model": "reconciled", "target_deficit_kcal": 500,
+    "low_recovery_deficit_kcal": 250, "recovery_threshold_pct": 45,
+    "protein_floor_g_per_kg": 1.8, "underlog_ratio": 0.9, "trend_window_days": 14,
+    "energy_density_kcal_per_kg": 7700, "strict_cycles": False,
+}
+NOTE_WEIGHTS = [{"date": "2026-08-22", "weight_kg": 78.1}, {"date": "2026-08-23", "weight_kg": 78.0}]
+
+
+def test_the_declared_policy_reaches_the_energy_tool() -> None:
+    """The regression that hid behind agreeing defaults.
+
+    Every policy field is optional and defaulted, and the defaults were chosen to match
+    this profile note — so a run that forwarded none of them produced the same numbers as
+    a run that forwarded all of them. The note looked load-bearing and was decorative, and
+    «change one line in profile.md» changed nothing. Only the argument proves the wiring.
+    """
+    _, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 2000, 150)]),
+         "evaluate_daily_energy_model": _energy(-316, -3.3)},
+        [{"raw_text": "порція"}],
+        inputs={"profile": PROFILE, "policy": NOTE_POLICY,
+                "weight_series": NOTE_WEIGHTS, "supplement_stack": []},
+    )
+    sent = dict(caller.calls)["evaluate_daily_energy_model"]
+    assert sent["policy"] == NOTE_POLICY
+    assert sent["weight_series"] == NOTE_WEIGHTS
+
+
+def test_a_note_without_a_policy_table_still_runs() -> None:
+    """Omission is not a failure: the tool's documented defaults are the fallback."""
+    _, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 2000, 150)]),
+         "evaluate_daily_energy_model": _energy(-316, -3.3)},
+        [{"raw_text": "порція"}],
+    )
+    sent = dict(caller.calls)["evaluate_daily_energy_model"]
+    assert sent["policy"] == {}
+    assert sent["weight_series"] == []
+
+
+def test_an_unknown_policy_key_in_the_note_is_dropped_not_forwarded() -> None:
+    """The note is hand-written, so a typo there is a typo — not a failed run.
+
+    The tool's schema is strict, so forwarding wholesale would turn one mistyped table row
+    into an exit-21 refusal for a day that is otherwise perfectly evaluable.
+    """
+    args = _policy_args({"policy": {"target_deficit_kcal": 400, "target_defecit_kcal": 400}})
+    assert args == {"target_deficit_kcal": 400}
+
+
+def test_policy_values_are_coerced_to_the_declared_types() -> None:
+    """A markdown table yields strings; the schema declares integers."""
+    args = _policy_args({"policy": {"recovery_threshold_pct": "30", "strict_cycles": True}})
+    assert args["recovery_threshold_pct"] == 30
+    assert args["strict_cycles"] is True
+
+
+def test_an_uncoercible_policy_value_is_passed_through_for_the_schema_to_reject() -> None:
+    """Same rule as the profile: the tool owns the refusal, and it has a documented code."""
+    args = _policy_args({"policy": {"trend_window_days": "fourteen"}})
+    assert args == {"trend_window_days": "fourteen"}
 
 
 # ─── branch selection ────────────────────────────────────────────────────────

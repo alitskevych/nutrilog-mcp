@@ -188,6 +188,22 @@ class IntakeTotals(StrictModel):
     fiber_g: Annotated[float, Field(ge=0, description="Total dietary fibre consumed, grams.")]
 
 
+class WeightPoint(StrictModel):
+    """Одне датоване вимірювання ваги з `profile.md`.
+
+    Whoop ваги не публікує — перевірено на реальному експорті, колонки немає ні в
+    одному з чотирьох файлів. Тому серія живе у vault і доїжджає типізованим
+    аргументом; межа «власний сервер ніколи не читає vault» лишається без винятку.
+
+    Датована пара, а не голий список чисел: калібрування трендом ділить різницю ваг
+    на різницю дат, і без дат знаменника не існує. Нерівномірні інтервали — норма
+    (людина не важиться щодня), і саме тому кожна точка несе свою дату.
+    """
+
+    date: Annotated[str, Field(pattern=DATE_PATTERN, description="Date of the measurement, YYYY-MM-DD. Measurements after the evaluated date are ignored rather than rejected: a series copied from a note may legitimately run past the day being evaluated.")]
+    weight_kg: Annotated[float, Field(ge=35, le=250, description="Measured body weight in kilograms.")]
+
+
 # Спільні описи політики: `EnergyPolicy` (усе опційне) і `EnergyPolicyEffective`
 # (усе обов'язкове) описують ті самі дев'ять констант, і розходження описів між
 # входом і відлунням було б розходженням документації з кодом.
@@ -305,18 +321,31 @@ class Expenditure(StrictModel):
 class Reconciliation(StrictModel):
     """Калібрування моделі спостереженим трендом ваги — те, чого формула не скаже.
 
-    Позитивний `residual_kcal_per_day` означає, що тренд повільніший за передбачений
-    із балансу: або витрати завищені, або логування занижене на цю величину.
+    Позитивний `residual_kcal_per_day` означає, що тренд повільніший за обіцяний планом.
+
+    Передбачена сторона — **оголошений план**, а не баланс цього дня. Історії
+    споживання у вхідному контракті немає (а читати її з леджера означало б дати цьому
+    тулісу друге джерело даних і зламати «side effects: none»), і екстраполювати один
+    день на вікно означало б публікувати артефакт: один день переїдання дає «+0.68
+    кг/тиж» і залишок під −1300 ккал/добу — впевнене число ні про що.
+
+    `policy_effective.target_deficit_kcal` такої проблеми не має: це стала політика, яка
+    діє на все вікно за побудовою. Тому залишок відповідає на питання, варте відповіді, —
+    **чи дає план той тренд, який обіцяє**. Розходження має рівно три причини, і блок не
+    вибирає між ними: витрати завищені, лог занижений, або план не виконувався.
     """
 
-    observed_trend_kg_per_week: Annotated[float, Field(description="Weight trend measured from the weight series over the window, kg per week. Negative means losing.")]
-    predicted_trend_kg_per_week: Annotated[float, Field(description="Weight trend predicted from the energy balance over the same window, kg per week.")]
+    observed_trend_kg_per_week: Annotated[float, Field(description="Weight trend measured from `weight_series` inside the window by least squares, kg per week. Negative means losing. Least squares rather than first-versus-last: endpoints put the entire estimate on two weigh-ins, and day-to-day weight noise is larger than a week of real change.")]
+    predicted_trend_kg_per_week: Annotated[float, Field(description="Weight trend the declared plan promises: `policy_effective.target_deficit_kcal` times 7, divided by `policy_effective.energy_density_kcal_per_kg`, signed by `profile.goal`. The standing target rather than this day's applied deficit or this day's balance: a standing policy holds across the window by construction, while one day extrapolated across a fortnight produces an artefact. See the class note.")]
     residual_kcal_per_day: Annotated[
         float,
-        Field(description="(predicted minus observed) kg per week times `policy_effective.energy_density_kcal_per_kg`, divided by 7. Positive means the model overstates expenditure or the log understates intake."),
+        Field(description="(`observed_trend_kg_per_week` minus `predicted_trend_kg_per_week`) times `policy_effective.energy_density_kcal_per_kg`, divided by 7, computed from the two published trends so the block closes on itself. Both trends are negative while losing, so a loss slower than the plan promises gives a positive residual: expenditure overstated, log understated, or the plan not followed, by this many kcal per day. Negative is the mirror image, the trend running ahead of the plan."),
     ]
-    days_used: Annotated[int, Field(ge=0, description="Number of days with usable data inside the window.")]
-    confidence: Annotated[TrendConfidence, Field(description="How much weight to put on this calibration, given window length and noise.")]
+    days_used: Annotated[int, Field(ge=0, description="Span covered by the weight measurements inside the window, in days, from the earliest to the latest. The count of measurements is not the same thing: four weigh-ins in one week are four points across six days.")]
+    confidence: Annotated[
+        TrendConfidence,
+        Field(description="How much weight to put on this calibration. `high` needs measurements on at least half the days of the window and a span covering all but one of them; `medium` needs three measurements spanning at least a week; anything thinner is reported as `low` rather than withheld."),
+    ]
 
 
 class Target(StrictModel):

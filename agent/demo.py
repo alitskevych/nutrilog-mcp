@@ -56,6 +56,7 @@ async def run(date: str, *, apply_write: bool) -> int:
     from dotenv import dotenv_values
 
     from agent.connections import nutrilog_spec, obsidian_spec, open_session
+    from agent.graph import _policy_args
     from agent.failures import AgentAborted, classify, describe, leaves, render as render_failure
     from agent.read_day import read_day
     from agent.verdict_writer import apply_write as write_verdict, plan_write
@@ -128,6 +129,11 @@ async def run(date: str, *, apply_write: bool) -> int:
                         "goal": inputs.profile["goal"],
                     },
                     "intake": {key: totals[key] for key in ("kcal", "protein_g", "fat_g", "carb_g", "fiber_g")},
+                    # The note is the authority on both. Every policy field is optional with
+                    # a default, and the defaults agree with this note — so a call that omits
+                    # them produces identical numbers and proves nothing about the wiring.
+                    "policy": _policy_args({"policy": inputs.policy}),
+                    "weight_series": inputs.weight_series,
                 },
             )
         )
@@ -138,6 +144,19 @@ async def run(date: str, *, apply_write: bool) -> int:
         print(f"  target      {target['deficit_kcal_applied']} kcal ({target['reason']}, "
               f"recovery {target['recovery_pct']}%)")
         print(f"  remaining   {remaining}")
+        calibration = energy["reconciliation"]
+        print(
+            "  trend       "
+            + (
+                "reconciliation: null (see the flag for why)"
+                if not calibration
+                else f"observed {calibration['observed_trend_kg_per_week']:+.2f} vs predicted "
+                f"{calibration['predicted_trend_kg_per_week']:+.2f} kg/wk over "
+                f"{calibration['days_used']} d -> residual "
+                f"{calibration['residual_kcal_per_day']:+.0f} kcal/day "
+                f"({calibration['confidence']})"
+            )
+        )
         print(f"  flags       {[flag['code'] for flag in energy['flags']]}")
 
         stack = json.loads((ROOT / "data" / "supplements.json").read_text(encoding="utf-8"))

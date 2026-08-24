@@ -89,7 +89,7 @@ schema answer rather than a runtime traceback.
 | `WHOOP_UNIT_UNRECOGNISED` | Failure | The energy column's unit token is unknown. Fails loudly: a silent default to kilocalories inflates a kilojoule export by 4.184x. |
 | `WHOOP_CYCLE_AMBIGUOUS` | Failure | Two complete cycles for one date **and** `strict_cycles: true`. |
 | `TWO_CYCLES_FOR_DATE` | Empty success (flag) | The same data state with `strict_cycles: false`, the default: the longest cycle is used and the flag is raised. One state, two documented reactions, and the parameter says which. |
-| `reconciliation: null` | Empty success | History shorter than `trend_window_days`. A block that is absent with a flag, not a zero. |
+| `reconciliation: null` | Empty success | Fewer than two weigh-ins inside `trend_window_days`, or under a week between the earliest and latest. A block that is absent with a flag, not a zero. |
 | `ACTIVITY_RESIDUAL_NEGATIVE` | Empty success (flag) | Whoop's basal estimate disagrees with ours; the residual is clamped at 0 and flagged. |
 
 ## Custom server — `check_supplement_stack`

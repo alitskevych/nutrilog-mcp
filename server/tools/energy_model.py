@@ -52,7 +52,10 @@ from server.schemas.energy_model import (
     IntakeTotals,
     Remaining,
     Target,
+    Reconciliation,
     TargetReason,
+    TrendConfidence,
+    WeightPoint,
     WeightSource,
 )
 from server.sources import loaders
@@ -71,19 +74,33 @@ DATE_NOT_A_CALENDAR_DATE_CODE = "DATE_NOT_A_CALENDAR_DATE"
 # виходу. Ціль зрізається до цілих грамів — цілі у грамах публікуються цілими.
 FIBRE_G_PER_1000_KCAL = 14.0
 
+# Розрив між недатованим `profile.weight_kg` і найсвіжішим датованим вимірюванням, вище
+# якого це вже не шум ваги, а застаріле поле. 2 кг — межа з §5.2; обидва числа приходять
+# з однієї нотатки, тому розходження варте флагу, а не тихого перекриття.
+WEIGHT_DISAGREEMENT_KG = 2.0
+
+# Найкоротший проміжок між крайніми вимірюваннями, на якому нахил узагалі публікується.
+# Тиждень — не статистична межа, а фізіологічна: добові коливання ваги (вода, вміст ШКТ)
+# того ж порядку, що й тижнева реальна зміна, тому на коротшому проміжку нахил описує шум.
+MIN_TREND_SPAN_DAYS = 7
+
 # Знак дефіциту задає ціль, а не політика: `gain` означає надлишок тієї ж величини,
 # тому `target.deficit_kcal_applied` буває негативним — і саме тому §5 не ставить йому
 # нижньої межі, хоч вхідні політичні константи обмежені 0..1200.
 _GOAL_SIGN = {Goal.LOSE: 1, Goal.MAINTAIN: 0, Goal.GAIN: -1}
 
 
-def _mifflin_bmr_24h(profile: EnergyProfile) -> float:
+def _mifflin_bmr_24h(profile: EnergyProfile, weight_kg: float) -> float:
     """Mifflin-St Jeor на добу, без округлення — округлення лише на виході.
 
     Проміжне округлення тут зсунуло б і прорейт, і залишок активності: різниця між
     1751 і 1751.25 після множення на cycle_hours/24 змінює вже цілий кілокалорій.
+
+    Вага передається окремо, а не читається з профілю: коли є датована серія, у
+    рівняння йде вимірювання, і `bmr_basis.weight_source` мусить називати те саме
+    число, яке справді підставлене.
     """
-    base = 10 * profile.weight_kg + 6.25 * profile.height_cm - 5 * profile.age_years
+    base = 10 * weight_kg + 6.25 * profile.height_cm - 5 * profile.age_years
     return base + (5 if profile.sex is Sex.MALE else -161)
 
 
@@ -157,6 +174,61 @@ def _select_cycle(day_key: dt.date, strict_cycles: bool) -> tuple[loaders.WhoopC
     return chosen, len(complete) > 1
 
 
+def _weight_in_force(
+    profile: EnergyProfile, series: list[WeightPoint], day_key: dt.date
+) -> tuple[float, WeightSource, float | None]:
+    """Яка вага пішла в рівняння — і чи розходиться вона з полем профілю.
+
+    Датоване вимірювання виграє над недатованим полем: `profile.weight_kg` не несе
+    моменту, тому по ньому не видно, чи воно від сьогодні, чи від травня. Беремо
+    найсвіжіше вимірювання НЕ ПОЗДІШЕ дня, що оцінюється, — заглядати вперед означало б
+    підставити у BMR вагу, якої на той день ще не існувало.
+
+    Третє значення — розрив із полем профілю, або None, коли серії немає. Понад 2 кг —
+    флаг: обидва числа походять з однієї нотатки, тому таке розходження означає, що
+    поле застаріло, і його варто озвучити, а не тихо перекрити.
+    """
+    past = [point for point in series if dt.date.fromisoformat(point.date) <= day_key]
+    if not past:
+        return profile.weight_kg, WeightSource.PROFILE_ARG, None
+    latest = max(past, key=lambda point: point.date)
+    return latest.weight_kg, WeightSource.PROFILE_SERIES, latest.weight_kg - profile.weight_kg
+
+
+def _observed_trend_kg_per_week(points: list[WeightPoint]) -> float:
+    """Найменші квадрати по датованих вимірюваннях, кг/тиждень.
+
+    Не «останнє мінус перше»: два крайні вимірювання несли б усю оцінку, а добовий шум
+    ваги (вода, вміст ШКТ) більший за тижневу реальну зміну. Нахил по всіх точках
+    використовує кожне вимірювання й не залежить від того, чи людина зважилась саме
+    в перший і останній день вікна.
+    """
+    days = [dt.date.fromisoformat(point.date).toordinal() for point in points]
+    origin = min(days)
+    xs = [float(day - origin) for day in days]
+    ys = [point.weight_kg for point in points]
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(ys) / len(ys)
+    variance = sum((x - mean_x) ** 2 for x in xs)
+    if variance == 0:  # всі вимірювання одного дня — нахилу не існує
+        return 0.0
+    covariance = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True))
+    return covariance / variance * 7
+
+
+def _trend_confidence(points: list[WeightPoint], span_days: int, window_days: int) -> TrendConfidence:
+    """Довіра до калібрування — функція густини й покриття вікна, не якості підгонки.
+
+    R² тут був би оманливим: на шести точках майже будь-який тренд «підганяється добре».
+    Питання не «наскільки гладка лінія», а «скільки днів вікна вона взагалі бачила».
+    """
+    if len(points) >= window_days / 2 and span_days >= window_days - 1:
+        return TrendConfidence.HIGH
+    if len(points) >= 3 and span_days >= 7:
+        return TrendConfidence.MEDIUM
+    return TrendConfidence.LOW
+
+
 def _kcal(value: float) -> float:
     """Кілокалорії на виході — цілі. Дробова частина тут — шум приладу, не точність."""
     return float(round(value))
@@ -190,12 +262,29 @@ def register(srv: MCPServer) -> None:
             EnergyPolicy,
             Field(description="User-declared deficit policy. Every field is optional and defaulted; the defaults in force are echoed back in `policy_effective`."),
         ] = EnergyPolicy(),
+        weight_series: Annotated[
+            list[WeightPoint],
+            Field(description="Dated weight measurements from the user's profile note, used to calibrate the model against the observed trend. Optional: an empty series is not an error, it yields `reconciliation: null` plus a TREND_WINDOW_TOO_SHORT flag. Whoop publishes no weight column at all, so this is the only source of an observed trend."),
+        ] = [],
     ) -> DailyEnergyModelResult:
         effective = EnergyPolicyEffective(**policy.model_dump())
         day_key = _day_key(date)
         flags: list[EnergyFlag] = []
 
-        mifflin_24h = _mifflin_bmr_24h(profile)
+        weight_used, weight_source, weight_gap = _weight_in_force(profile, weight_series, day_key)
+        if weight_gap is not None and abs(weight_gap) > WEIGHT_DISAGREEMENT_KG:
+            flags.append(
+                EnergyFlag(
+                    code=EnergyFlagCode.WEIGHT_SOURCE_DISAGREEMENT,
+                    detail=(
+                        f"найсвіжіше вимірювання серії {weight_used:g} кг розходиться з "
+                        f"profile.weight_kg {profile.weight_kg:g} кг на {abs(weight_gap):.1f} кг "
+                        f"(> {WEIGHT_DISAGREEMENT_KG:g}); у рівняння пішло датоване вимірювання, "
+                        "поле профілю схоже на застаріле"
+                    ),
+                )
+            )
+        mifflin_24h = _mifflin_bmr_24h(profile, weight_used)
         reads_csv = policy.expenditure_model is not ExpenditureModel.MIFFLIN_ONLY
 
         if reads_csv:
@@ -302,7 +391,10 @@ def register(srv: MCPServer) -> None:
         deficit_applied = int(round(deficit_magnitude * _GOAL_SIGN[profile.goal]))
 
         # ── залишок бюджету ──
-        protein_floor_g = policy.protein_floor_g_per_kg * profile.weight_kg
+        # Та сама вага, що пішла в рівняння: підлога оголошена в грамах НА КІЛОГРАМ, тому
+        # два різні кілограми в одному виклику дали б поріг, який не сходиться ні з BMR,
+        # ні з `bmr_basis.weight_kg_used`.
+        protein_floor_g = policy.protein_floor_g_per_kg * weight_used
         fibre_target_g = float(int(FIBRE_G_PER_1000_KCAL * tdee_out / 1000))
         remaining = Remaining(
             kcal=_kcal(tdee_out - deficit_applied - intake.kcal),
@@ -315,9 +407,9 @@ def register(srv: MCPServer) -> None:
                 EnergyFlag(
                     code=EnergyFlagCode.PROTEIN_FLOOR_BREACH,
                     detail=(
-                        f"{intake.protein_g:g} г = {intake.protein_g / profile.weight_kg:.2f} г/кг, "
+                        f"{intake.protein_g:g} г = {intake.protein_g / weight_used:.2f} г/кг, "
                         f"поріг {policy.protein_floor_g_per_kg:g} г/кг "
-                        f"({protein_floor_g:.0f} г при {profile.weight_kg:g} кг)"
+                        f"({protein_floor_g:.0f} г при {weight_used:g} кг)"
                     ),
                 )
             )
@@ -336,26 +428,85 @@ def register(srv: MCPServer) -> None:
             )
 
         # ── калібрування трендом ваги ──
-        # Вагової серії у вході §5.2 немає (у Whoop колонки ваги теж немає — перевірено на
-        # реальному експорті), тому спостережений тренд не має джерела, і блок віддається
-        # порожнім із названою причиною. Порожній успіх, а не збій і не нулі.
-        # «Не читалося» і «нуль» — різні твердження, тому режим без CSV каже саме це,
-        # а не «0 циклів у вікні», що читалося б як факт про дані.
-        if reads_csv:
-            window = loaders.whoop_window(day_key, policy.trend_window_days)
-            expenditure_side = f"{len(window)} повних циклів витрат"
-        else:
-            expenditure_side = "цикли витрат не читалися (mifflin_only)"
-        flags.append(
-            EnergyFlag(
-                code=EnergyFlagCode.TREND_WINDOW_TOO_SHORT,
-                detail=(
-                    f"вікно {policy.trend_window_days} дн.: {expenditure_side}, "
-                    "0 датованих вимірювань ваги — вагова серія у вхідному контракті відсутня, "
-                    "тому спостережений тренд не обчислюється і калібрування не робиться"
-                ),
-            )
+        # Спостережена сторона — датовані вимірювання з `profile.md` (у Whoop колонки ваги
+        # немає, перевірено на реальному експорті). Передбачена — баланс ЦЬОГО дня,
+        # екстраполований на вікно: історії споживання у вході немає, а брати її з леджера
+        # означало б дати цьому тулісу друге джерело даних і зламати «side effects: none».
+        # Межа названа у схемі `Reconciliation`, а не замовчана.
+        #
+        # Двох вимірювань замало не тому, що математика не працює, а тому що добовий шум
+        # ваги більший за тижневу реальну зміну. Замало → блок порожній із названою
+        # причиною: порожній успіх, а не збій і не нулі.
+        window_start = day_key - dt.timedelta(days=policy.trend_window_days - 1)
+        in_window = sorted(
+            (
+                point
+                for point in weight_series
+                if window_start <= dt.date.fromisoformat(point.date) <= day_key
+            ),
+            key=lambda point: point.date,
         )
+        span_days = (
+            0
+            if not in_window
+            else (
+                dt.date.fromisoformat(in_window[-1].date)
+                - dt.date.fromisoformat(in_window[0].date)
+            ).days
+        )
+        reconciliation: Reconciliation | None = None
+        if len(in_window) >= 2 and span_days >= MIN_TREND_SPAN_DAYS:
+            observed = round(_observed_trend_kg_per_week(in_window), 2)
+            # Оголошений план, а не баланс цього дня. Вікно ваги — два тижні, а споживання
+            # у вході рівно одне: екстраполяція одного дня на вікно дає артефакт (день
+            # переїдання → «+0.68 кг/тиж» і залишок під −1300 ккал/добу). Стала політика
+            # діє на все вікно за побудовою, тому питання стає осмисленим: чи дає план той
+            # тренд, який обіцяє. І це `target_deficit_kcal`, а не `deficit_kcal_applied`:
+            # зрізаний дефіцит дня низького recovery — поправка на день, а не план.
+            plan_kcal_per_day = policy.target_deficit_kcal * _GOAL_SIGN[profile.goal]
+            predicted = round(-plan_kcal_per_day * 7 / policy.energy_density_kcal_per_kg, 2)
+            reconciliation = Reconciliation(
+                observed_trend_kg_per_week=observed,
+                predicted_trend_kg_per_week=predicted,
+                # Залишок рахується з ОПУБЛІКОВАНИХ, уже округлених трендів, а не з
+                # внутрішніх: інакше «звідки +103» не сходиться на числах, які видно на
+                # екрані, а це єдина причина, чому обидва тренди взагалі у виході.
+                # Ціна — квантування до 0.01 кг/тиж (≈11 ккал/добу) у величині, чия
+                # довіра й так `medium`; вигода — вихід, замкнутий на себе.
+                #
+                # Знак: обидва тренди негативні на схудненні, тому «худне повільніше за
+                # передбачене» = observed вище за predicted = позитивний залишок, і саме
+                # це означає «витрати завищені або лог занижений».
+                residual_kcal_per_day=_kcal(
+                    (observed - predicted) * policy.energy_density_kcal_per_kg / 7
+                ),
+                days_used=span_days,
+                confidence=_trend_confidence(in_window, span_days, policy.trend_window_days),
+            )
+        else:
+            # «Не читалося» і «нуль» — різні твердження, тому режим без CSV каже саме це,
+            # а не «0 циклів у вікні», що читалося б як факт про дані.
+            if reads_csv:
+                window = loaders.whoop_window(day_key, policy.trend_window_days)
+                expenditure_side = f"{len(window)} повних циклів витрат"
+            else:
+                expenditure_side = "цикли витрат не читалися (mifflin_only)"
+            if not in_window:
+                weight_side = (
+                    "0 датованих вимірювань ваги у вікні — калібрування не робиться"
+                )
+            else:
+                weight_side = (
+                    f"{len(in_window)} вимірювань ваги на проміжку {span_days} дн., "
+                    f"потрібно щонайменше 2 на {MIN_TREND_SPAN_DAYS} дн. — добовий шум ваги "
+                    "більший за тижневу реальну зміну, тому нахил не публікується"
+                )
+            flags.append(
+                EnergyFlag(
+                    code=EnergyFlagCode.TREND_WINDOW_TOO_SHORT,
+                    detail=f"вікно {policy.trend_window_days} дн.: {expenditure_side}, {weight_side}",
+                )
+            )
 
         return DailyEnergyModelResult(
             date=date,
@@ -372,14 +523,12 @@ def register(srv: MCPServer) -> None:
                 cycle_end_local=cycle_end_local,
                 cycle_hours=cycle_hours_out,
                 bmr_basis=BmrBasis(
-                    weight_kg_used=profile.weight_kg,
-                    # Єдине джерело ваги — аргумент профілю: серії немає ні у Whoop, ні у
-                    # вхідній схемі, тому `profile_series` тут недосяжний за побудовою.
-                    weight_source=WeightSource.PROFILE_ARG,
+                    weight_kg_used=weight_used,
+                    weight_source=weight_source,
                     prorated_to_cycle=prorated,
                 ),
             ),
-            reconciliation=None,
+            reconciliation=reconciliation,
             target=Target(
                 deficit_kcal_applied=deficit_applied,
                 reason=reason,
