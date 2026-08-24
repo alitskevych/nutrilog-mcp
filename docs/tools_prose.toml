@@ -27,7 +27,8 @@ Facts is last because a barcoded product's label is the least controlled of the 
 error_conditions = """
 **Failures** — the call raises, and nothing partial comes back:
 
-- `CATALOG_VERSION_MISMATCH` — the requested catalog version is not the installed one.
+- `CATALOG_VERSION_MISMATCH` — a stored confirmed alias points at an item id that is no
+  longer in the installed catalog. Not an argument: the tool accepts no catalog version.
 - `PERSIST_WITHOUT_DATE` — `persist: true` with no `ledger_date`.
 - `LEDGER_WRITE_FAILED` — the ledger is not writable.
 
@@ -37,8 +38,9 @@ error_conditions = """
   component. The affected values are left out rather than counted as zero, and `coverage`
   drops to say so. This is the local carrier of the degradation class, so it survives even
   if the live-network work is dropped.
-- `SOURCE_UNAVAILABLE` — Open Food Facts timed out. `retryable: true`; the remaining
-  entries resolve normally.
+- `SOURCE_UNAVAILABLE` — `off_live` was requested and this build has no Open Food Facts
+  client, so it contributed nothing. `retryable: true`; the entries that reached it fall
+  through to the remaining sources or stay unresolved rather than being guessed.
 
 **Empty success** — success with explicit markers, one entry at a time:
 
@@ -57,19 +59,21 @@ side_effects = """
 1. With a non-empty `confirmations[]`, alias rows are inserted into `ledger.sqlite`. This is
    how the tool learns a phrasing: a miss with candidates, a confirmation, and the next run
    resolves at confidence 1.0 without asking. Reversible with `make reset-state`, which
-   matters more than it sounds — a rehearsal teaches the system the phrasings it is about to
-   be asked about, and then the branch that was supposed to ask silently resolves instead.
+   matters more than it sounds — once a phrase has been confirmed, the branch that was
+   supposed to offer candidates and wait resolves silently at confidence 1.0 instead.
 2. With `persist: true`, the day's entries are written to the ledger.
 
-Network: a GET to Open Food Facts only when `off_live` is in `sources` and the disk cache
-misses. In offline mode there is no network at all.
+Network: **none in this build.** `off_live` is a declared source with no client behind it,
+so requesting it degrades with `SOURCE_UNAVAILABLE` rather than reaching for a socket. Every
+dataset this tool reads is committed.
 
 The alias store ships **empty**. A store pre-loaded with the demo days' phrasings would be a
 cleaner example of the forbidden hard-coded-answers pattern than the catalog itself.
 """
 example = """
-Verified against the committed data; the numbers are asserted in
-`tests/test_tool_behaviour.py`.
+Verified against the committed data. `tests/test_tool_behaviour.py` asserts the macro
+arithmetic and the provenance of this call; the coverage figure and the per-macro rounding
+are reproduced by running it.
 
 ```json
 → {"entries": [{"raw_text": "рибні котлетки зі спагеті", "fraction": 0.5}],
@@ -83,14 +87,14 @@ Verified against the committed data; the numbers are asserted in
                 "provenance": "estimated_from_components",
                 "grams": 110.5, "fraction_applied": 0.5,
                 "macros": {"kcal": 202.0, "protein_g": 15.0, "fat_g": 3.5,
-                           "carb_g": 27.4, "fiber_g": 1.5},
+                           "carb_g": 27.3, "fiber_g": 1.5},
                 "confidence": 0.99,
                 "components_used": [{"usda_fdc_id": 173725, "grams": 60.0}, "…"]}],
    "warnings": [{"code": "CLAIMED_VS_COMPUTED_DELTA", "entry_index": 0,
-                 "detail": "the menu line states 334 kcal per serving; the composition gives 404 (+21%)"}],
+                 "detail": "каталог заявляє 334 ккал на порцію, зі складу 404 (+21%); повернуті макро — обчислені"}],
    "degraded": true,
    "errors": [{"source": "usda_local", "code": "COMPONENT_MISSING", "retryable": false}],
-   "coverage": 0.738, "persisted": false, "catalog_version": "2026-08-24"}
+   "coverage": 0.95, "persisted": false, "catalog_version": "2026-08-24"}
 ```
 
 Trace of the 202: `office:0142` in `data/office_catalog.json` is 120 g pollock + 70 g pasta
@@ -178,7 +182,9 @@ The full trace, asserted in `tests/test_tool_behaviour.py`.
    "target": {"deficit_kcal_applied": 250, "reason": "low_recovery", "recovery_pct": 38},
    "remaining": {"kcal": 520.0, "protein_g": 48.0, "fiber_g": 11.0},
    "flags": [{"code": "PROTEIN_FLOOR_BREACH",
-              "detail": "92 g = 1.18 g/kg against a floor of 1.8 g/kg"}],
+              "detail": "92 г = 1.18 г/кг, поріг 1.8 г/кг (140 г при 78 кг)"},
+             {"code": "UNDERLOG_SUSPECTED",
+              "detail": "спожите 1410 ккал нижче BMR 1703 × 0.9 = 1533 ккал — твердження про повноту журналу, не про людину"}],
    "policy_effective": {"…": "all nine fields after defaults"}}
 ```
 
@@ -240,8 +246,9 @@ error_conditions = """
 - `UNIT_UNCONVERTIBLE` — an IU amount with no defined factor, or vitamin E in IU with no
   form. One IU of natural alpha-tocopherol is 0.67 mg and of synthetic 0.45 mg. Two
   conversions, not one, so the form cannot be optional.
-- `REFERENCE_TABLE_UNAVAILABLE` / `REFERENCE_VERSION_MISMATCH`.
-- `LEDGER_UNREADABLE` — `window_days > 1` and the ledger is corrupt.
+- `REFERENCE_TABLE_UNAVAILABLE` — the scraped NASEM table is missing or unreadable. The
+  only failure of this tool that is not about the call: everything else it can refuse, it
+  refuses because of what was asked.
 
 **Empty success** — four different kinds, and none of them is a violation:
 
@@ -254,17 +261,21 @@ error_conditions = """
 - `unmatched_products[]` — a product id absent from the catalogue.
 - `adherence: null` at `window_days: 1` — there is no adherence over a single day.
 
-Each of these lowers `micro_coverage`, so an answer built on less evidence says so.
+The first three lower `micro_coverage`, so an answer built on less evidence says so.
+`adherence` is a product-day measure and does not enter that figure at all.
 """
 side_effects = """
-**None.** It reads `data/nih_dri_ul.json` and `data/supplements.json`, plus the ledger
-read-only when `window_days > 1`. It writes nothing and never touches the network.
+**None.** It reads `data/nih_dri_ul.json` and `data/supplements.json` and nothing else —
+no ledger, no vault, no network. A pure function of its arguments plus two committed files,
+which is why a repeat call is the whole proof of determinism.
 
 One thing worth stating in the same breath: upper intake levels are population reference
 values, blind to medication, pregnancy and comorbidity. The table carries its own exclusion
-clause, so every violation is a **warning** carrying that clause verbatim, never a block,
-and `clinician_override` exists in the schema for nutrients taken under supervision. The
-word "safe" appears nowhere in this system.
+clause, so every `UL_EXCEEDED` violation carries that clause verbatim and is a **warning**,
+never a block — and `clinician_override` exists in the schema for nutrients taken under
+supervision. The interaction codes carry no exclusion clause because they are not limit
+breaches; what they carry instead is `evidence_tier` and `endpoint`, so a timing suggestion
+cannot be read as a clinical finding. No intake is ever described as safe.
 """
 example = """
 The demo stack from `data/supplements.json`, run through the tool. All six violation codes
@@ -374,7 +385,8 @@ and the constraints are passed in by the agent, which is what keeps the boundary
 two connections intact.
 """
 example = """
-The dirty day's remainder against the committed pantry. Asserted in
+The representative remainder from the energy example above, against the committed pantry —
+not the dirty day's own, which is 378 kcal and 71 g. Asserted in
 `tests/test_tool_behaviour.py`, including a test that runs the offered relaxation to prove
 it works.
 
@@ -396,14 +408,19 @@ it works.
               "method": "branch_and_bound"}}
 ```
 
-The densest protein available is cottage cheese at 12.9 g per 100 kcal, so 48 g of protein
-needs 518 kcal on its own — which fits. Add the 11 g fibre floor and the cheapest satisfying
-set costs 676 kcal against a ceiling of 520 plus 5% tolerance, hence
-`slack_needed.kcal: 156.5`.
+Cottage cheese is the densest protein available at 12.9 g per 100 kcal, but its 400 g
+maximum caps it at 41.8 g, so oats have to cover the rest. 48 g of protein
+needs 518.5 kcal on its own — which fits. Add the 11 g fibre floor and the cheapest
+satisfying set costs 676.5 kcal against the ceiling of 520, hence
+`slack_needed.kcal: 156.5` — exactly 676.5 − 520. The 5% tolerance is applied when testing
+whether a set is feasible, not when sizing the shortfall, so the slack is measured against
+the ceiling as stated rather than against the tolerated one.
 
 Both relaxations were found by the search rather than asserted: dropping the fibre floor
 really does admit a solution, at 518.5 kcal, and a test re-runs it to check. Raising
-`kcal_max` to 676 admits one too.
+`kcal_max` to 676 admits one too. "Minimal" here means the smallest of the relaxations the
+search tried — one condition removed at a time and re-run — not the smallest number that
+could possibly work.
 
 `method: branch_and_bound` because the search pruned: calories rise monotonically with mass,
 so once a partial set exceeds the ceiling no larger mass can return it, and that branch is

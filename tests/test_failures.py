@@ -203,3 +203,35 @@ def test_the_provider_raises_its_own_class_rather_than_being_pattern_matched() -
         assert "http://127.0.0.1:9/v1" in aborted.detail, "the endpoint that failed, named"
     else:
         raise AssertionError("a provider that refuses the connection must abort the run")
+
+
+def test_a_custom_server_refusal_is_never_dressed_as_an_obsidian_failure() -> None:
+    """Three refusals that used to land in the wrong class, and one that must not move.
+
+    `CATALOG_VERSION_MISMATCH` says an alias points at an id that "does not exist" — which
+    was a signature of OBSIDIAN_NOTE_NOT_FOUND, so a tool refusal printed "check the path and
+    the date" about a note that was fine. `DATASET_UNAVAILABLE` and `DATE_NOT_A_CALENDAR_DATE`
+    matched nothing and came out UNCLASSIFIED.
+    """
+    refusals = (
+        "CATALOG_VERSION_MISMATCH: a confirmed alias points to office:9999, "
+        "which does not exist in catalogue 2026-08-01",
+        "DATASET_UNAVAILABLE: no Whoop cycles file in data/whoop (retryable: true)",
+        "DATE_NOT_A_CALENDAR_DATE: date '2026-13-45' matches the pattern but is not a date",
+    )
+    for text in refusals:
+        assert classify_text(text).code is FailureClass.NUTRILOG_TOOL_REFUSED, text[:40]
+
+    # And the plugin's own wording still lands where it belongs.
+    assert classify_text("daily/2026-01-15.md: File not found").code is (
+        FailureClass.OBSIDIAN_NOTE_NOT_FOUND
+    )
+
+
+def test_every_taxonomy_signature_belongs_to_exactly_one_class() -> None:
+    """A signature shared by two classes makes the order of the table load-bearing."""
+    seen: dict[str, FailureClass] = {}
+    for spec in TAXONOMY:
+        for signature in spec.signatures:
+            assert signature not in seen, f"{signature!r}: {seen.get(signature)} and {spec.code}"
+            seen[signature] = spec.code

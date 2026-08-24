@@ -140,3 +140,49 @@ def test_no_safety_language_in_the_prose(prose: dict) -> None:
     blob = json.dumps(prose, ensure_ascii=False).lower()
     for phrase in (" is safe", "safe to take", "safe level"):
         assert phrase not in blob
+
+
+PANTRY_NOTE = Path(__file__).resolve().parent.parent / "demo-vault" / "pantry.md"
+
+
+def test_the_worked_examples_still_produce_the_numbers_they_print(prose) -> None:
+    """The examples are the document's evidence, and two of them had drifted.
+
+    `coverage: 0.738` and `carb_g: 27.4` sat in the resolve example while the tool returned
+    0.95 and 27.3 — because "the numbers are asserted in tests" was true of the macro
+    arithmetic and of nothing else in the block. A worked example nobody re-runs is a
+    screenshot.
+    """
+    import asyncio
+
+    from server.__main__ import build_server
+
+    server = build_server()
+    result = asyncio.run(server.call_tool("resolve_food_entries", {
+        "entries": [{"raw_text": "рибні котлетки зі спагеті", "fraction": 0.5}],
+        "sources": ["office_catalog"],
+    }))
+    out = result.structured_content
+    printed = prose["resolve_food_entries"]["example"]
+
+    assert f'"coverage": {out["coverage"]}' in printed
+    for key, value in out["entries"][0]["macros"].items():
+        assert f'"{key}": {value}' in printed, f"{key} in the example is not what the tool returns"
+
+    # The example elides the candidate list as "six items from pantry.md", so it is rebuilt
+    # the way the agent builds it — from the committed note and the committed USDA subset.
+    from types import SimpleNamespace
+
+    from agent.run import _pantry_candidates
+
+    pantry = _pantry_candidates(SimpleNamespace(pantry_raw=PANTRY_NOTE.read_text(encoding="utf-8")))
+    assert len(pantry) == 6, "the example says six items"
+    plan = asyncio.run(server.call_tool("plan_gap_closing_intake", {
+        "gap": {"kcal_max": 520, "protein_g_min": 48, "fiber_g_min": 11},
+        "candidates": pantry,
+        "max_items": 3,
+    })).structured_content
+    planner_example = prose["plan_gap_closing_intake"]["example"]
+    assert plan["feasible"] is False
+    assert f'"slack_needed": {{"kcal": {plan["infeasibility"]["slack_needed"]["kcal"]}' in planner_example
+    assert f'"combinations_evaluated": {plan["search"]["combinations_evaluated"]}' in planner_example

@@ -43,7 +43,7 @@ MODEL_FACING_DESCRIPTION = (
     "protein gap within tolerance while satisfying typed constraints, including "
     "supplement timing and absorption constraints produced by check_supplement_stack. "
     "Returns ranked options, or an infeasible result naming the binding constraint and "
-    "the minimal relaxation that would admit a solution. This is constraint "
+    "the relaxations that would admit a solution, where any exist. This is constraint "
     "satisfaction over what is available, not a dietary recommendation. Use only when "
     "a nonzero remainder exists. Do not use to suggest foods in general, and never "
     "relax an upper-intake-level constraint."

@@ -93,7 +93,18 @@ def _field_rows(schema: dict, *, defs: dict | None = None) -> list[str]:
         nested = _ref_name(spec)
         if nested:
             referenced.append(nested)
-            kind = f"{kind}[{nested}]" if kind.startswith("array") else nested
+            if kind.startswith("array"):
+                kind = f"{kind}[{nested}]"
+            else:
+                # Keep the nullability. `anyOf: [{$ref: Reconciliation}, {type: null}]` was
+                # rendered as plain `Reconciliation`, so four fields that are required AND
+                # nullable — the whole empty-success class of this server — read as "always
+                # a value". Which is the opposite of what the schema promises, in the
+                # document written to prove the schemas say what the tools do.
+                nullable = any(
+                    option.get("type") == "null" for option in (spec.get("anyOf") or [])
+                )
+                kind = f"{nested} \\| null" if nullable else nested
         rows.append(
             f"| `{name}` | {kind or '—'} | {'**yes**' if name in required else 'no'} "
             f"| {', '.join(limits) or '—'} |"

@@ -74,7 +74,11 @@ TAXONOMY: tuple[FailureSpec, ...] = (
             "logged: an absent note is a missing input, an empty note is a real answer."
         ),
         how_to_provoke="run the agent for a date with no note in demo-vault/daily/",
-        signatures=("404", "not found", "does not exist"),
+        # Not "does not exist": the custom server's CATALOG_VERSION_MISMATCH message says an
+        # alias points at an id that no longer exists, and that phrase dragged a tool refusal
+        # into the Obsidian class. The plugin's own wording is "File not found", so 404 and
+        # "not found" cover the real cases without reaching into somebody else's messages.
+        signatures=("404", "not found"),
     ),
     FailureSpec(
         FailureClass.OBSIDIAN_UNREACHABLE,
@@ -119,6 +123,10 @@ TAXONOMY: tuple[FailureSpec, ...] = (
             "whoop_cycle_ambiguous", "unit_unconvertible", "constraint_not_evaluable",
             "contradictory_constraints", "gap_invalid", "persist_without_date",
             "catalog_version_mismatch", "reference_table_unavailable", "ledger",
+            # Two call-level refusals that are not domain codes but are still the custom
+            # server saying no. Without them a missing dataset was classified by whichever
+            # generic signature matched first, and a malformed date was unclassified.
+            "dataset_unavailable", "date_not_a_calendar_date",
             # A schema violation is the same refusal caught one layer earlier. The class is
             # about what went wrong, not about which layer noticed — a caller who omitted
             # `height_cm` needs the same answer whether Pydantic or the tool body said no.

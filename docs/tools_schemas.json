@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-08-24T17:57:21+00:00",
+    "generated_at": "2026-08-24T18:10:53+00:00",
     "endpoint": "http://127.0.0.1:8931/mcp",
     "revision": "2026-07-28",
     "revision_via": "server/discover",

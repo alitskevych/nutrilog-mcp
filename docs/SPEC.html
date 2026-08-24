@@ -905,8 +905,7 @@ reference_version  string</code></pre></div>
       <div class="crow"><dt>Error conditions</dt><dd>
         <code>PROFILE_INCOMPLETE</code> — UL залежить від віку, статі й життєвого етапу; без них правило не оцінюється.<br>
         <code>UNIT_UNCONVERTIBLE</code> — задано IU для нутрієнта без визначеного коефіцієнта, або форма вітаміну E не вказана (натуральна 0.67 vs синтетична 0.45 мг/IU — це не одна конверсія).<br>
-        <code>REFERENCE_TABLE_UNAVAILABLE</code> / <code>REFERENCE_VERSION_MISMATCH</code>.<br>
-        <code>LEDGER_UNREADABLE</code> — <code>window_days &gt; 1</code> і ledger пошкоджений.<br>
+        <code>REFERENCE_TABLE_UNAVAILABLE</code> — скрейплена таблиця NASEM відсутня або нечитабельна. Єдина відмова цього туліса, яка не про сам виклик.<br>
         <strong>Не помилки:</strong> <code>no_reference</code> (омега-3 не має UL у DRI взагалі) · <code>scope_blocked</code> (ліміт з областю <code>TOTAL</code> без внеску їжі) · <code>unmatched_products</code> · <code>adherence: null</code> при <code>window_days=1</code>. Усе це успіх із явними маркерами порожнечі, і кожен знижує <code>micro_coverage</code>.
       </dd></div>
       <div class="crow"><dt>Side effects</dt><dd><strong>Немає.</strong> Читає <code>data/nih_dri_ul.json</code>, <code>data/supplements.json</code> і — при <code>window_days &gt; 1</code> — ledger у режимі read-only. Нічого не пише, мережі не торкається.</dd></div>
@@ -968,7 +967,7 @@ reference_version  string</code></pre></div>
     <div class="chead"><span class="tname">plan_gap_closing_intake</span><span class="tkind">не-retrieval · планування під констрейнтами</span><span class="pill neutral">side effects: none</span></div>
     <dl>
       <div class="crow"><dt>Purpose</dt><dd>Шукає комбінацію продуктів, яка закриває залишок бюджету за кількома цілями одночасно, дотримуючись типізованих констрейнтів із перевірки добавок — або доводить, що розв'язку немає, і <strong>називає зв'язуючий констрейнт</strong>. Кличеться останнім, лише коли залишок ненульовий.</dd></div>
-      <div class="crow"><dt>Model-facing description</dt><dd><em>Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the minimal relaxation that would admit a solution. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.</em></dd></div>
+      <div class="crow"><dt>Model-facing description</dt><dd><em>Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the relaxations that would admit a solution, where any exist. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.</em></dd></div>
       <div class="crow"><dt>Input schema</dt><dd>
         <div class="codewrap"><pre><code>gap             object, required
   .kcal_max     integer 0..2000, required
