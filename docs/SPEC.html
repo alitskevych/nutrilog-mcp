@@ -697,7 +697,7 @@ expenditure     model, bmr_kcal, whoop_total_kcal,
                 cycle_hours,
                 bmr_basis{weight_kg_used,
                   weight_source enum
-                    [profile_arg|whoop_series],
+                    [profile_arg|profile_series],
                   prorated_to_cycle bool}
 reconciliation  observed_trend_kg_per_week,
                 predicted_trend_kg_per_week,
@@ -712,6 +712,7 @@ remaining       kcal, protein_g, fiber_g
 flags[]         code enum, detail
 policy_effective  echo всіх полів після дефолтів</code></pre></div>
         <p><strong><code>flags.code</code></strong> — <code>PROTEIN_FLOOR_BREACH</code> · <code>UNDERLOG_SUSPECTED</code> (спожите нижче BMR × <code>underlog_ratio</code>) · <code>TWO_CYCLES_FOR_DATE</code> · <code>TREND_WINDOW_TOO_SHORT</code> · <code>ACTIVITY_RESIDUAL_NEGATIVE</code> (Whoop-BMR не збігається з твоїм — кламп на 0) · <code>WEIGHT_SOURCE_DISAGREEMENT</code> (<code>profile.weight_kg</code> з Obsidian і вагова серія Whoop розходяться понад 2 кг; використана вага названа в <code>bmr_basis.weight_source</code>).</p>
+        <p class="cap"><strong>Перевірено на реальному експорті 24.08:</strong> у Whoop <em>немає колонки ваги</em> — ні в <code>physiological_cycles.csv</code> (26 колонок), ні в <code>sleeps.csv</code>, ні в <code>workouts.csv</code>, ні в <code>journal_entries.csv</code>, де рівно чотири yes/no-питання й жодне не про вагу. Тому вагова серія для калібрування тренду приходить із <code>profile.md</code> через Obsidian MCP як <code>weight_series[]</code>, а <code>weight_source</code> має значення <code>profile_arg</code> / <code>profile_series</code>. Це вийшло чистіше за початковий задум: вага лишається у vault, доїжджає типізованим аргументом, і межа «власний сервер ніколи не читає vault» не отримує винятку.</p>
         <p class="cap">Блок <code>bmr_basis</code> і <code>cycle_hours</code> існують рівно для того, щоб <code>bmr_kcal</code> був виводним із виходу. Без них питання «звідки 1702, якщо Mifflin для цього профілю дає 1751» не має відповіді в даних: прорейт тривалістю циклу й інша вага дають те саме число, і відрізнити їх неможливо.</p>
       </dd></div>
       <div class="crow"><dt>Error conditions</dt><dd>

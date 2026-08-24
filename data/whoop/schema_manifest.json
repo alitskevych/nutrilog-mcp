@@ -1,0 +1,597 @@
+{
+  "meta": {
+    "capture_script": "capture_schema.py",
+    "capture_version": "1.0.0",
+    "captured_at": "2026-08-24T09:00:07+00:00",
+    "contains_personal_values": false,
+    "what_is_captured": "column names in order, inferred types, format patterns, emptiness counts",
+    "what_is_not_captured": "no cell values, no dates, no biometrics, no journal note text, no ranges",
+    "energy_unit_tokens_recognised": [
+      "cal",
+      "kcal",
+      "kilocalories",
+      "kj",
+      "kilojoules"
+    ],
+    "notes": []
+  },
+  "files": {
+    "physiological_cycles": {
+      "column_order": [
+        "Cycle start time",
+        "Cycle end time",
+        "Cycle timezone",
+        "Recovery score %",
+        "Resting heart rate (bpm)",
+        "Heart rate variability (ms)",
+        "Skin temp (celsius)",
+        "Blood oxygen %",
+        "Day Strain",
+        "Energy burned (cal)",
+        "Max HR (bpm)",
+        "Average HR (bpm)",
+        "Sleep onset",
+        "Wake onset",
+        "Sleep performance %",
+        "Respiratory rate (rpm)",
+        "Asleep duration (min)",
+        "In bed duration (min)",
+        "Light sleep duration (min)",
+        "Deep (SWS) duration (min)",
+        "REM duration (min)",
+        "Awake duration (min)",
+        "Sleep need (min)",
+        "Sleep debt (min)",
+        "Sleep efficiency %",
+        "Sleep consistency %"
+      ],
+      "column_count": 26,
+      "row_count": 115,
+      "columns": {
+        "Cycle start time": {
+          "position": 0,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Cycle end time": {
+          "position": 1,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 1
+        },
+        "Cycle timezone": {
+          "position": 2,
+          "type": "utc_offset",
+          "format": "UTC±HH:MM",
+          "empty_count": 0
+        },
+        "Recovery score %": {
+          "position": 3,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Resting heart rate (bpm)": {
+          "position": 4,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Heart rate variability (ms)": {
+          "position": 5,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Skin temp (celsius)": {
+          "position": 6,
+          "type": "number",
+          "integral": false,
+          "max_decimal_places": 2,
+          "empty_count": 2
+        },
+        "Blood oxygen %": {
+          "position": 7,
+          "type": "number",
+          "integral": false,
+          "max_decimal_places": 2,
+          "empty_count": 5
+        },
+        "Day Strain": {
+          "position": 8,
+          "type": "number",
+          "integral": false,
+          "max_decimal_places": 1,
+          "empty_count": 1
+        },
+        "Energy burned (cal)": {
+          "position": 9,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1,
+          "energy_unit_token": "cal",
+          "energy_unit_recognised": true
+        },
+        "Max HR (bpm)": {
+          "position": 10,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Average HR (bpm)": {
+          "position": 11,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Sleep onset": {
+          "position": 12,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 1
+        },
+        "Wake onset": {
+          "position": 13,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 1
+        },
+        "Sleep performance %": {
+          "position": 14,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Respiratory rate (rpm)": {
+          "position": 15,
+          "type": "number",
+          "integral": false,
+          "max_decimal_places": 1,
+          "empty_count": 1
+        },
+        "Asleep duration (min)": {
+          "position": 16,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "In bed duration (min)": {
+          "position": 17,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Light sleep duration (min)": {
+          "position": 18,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Deep (SWS) duration (min)": {
+          "position": 19,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "REM duration (min)": {
+          "position": 20,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Awake duration (min)": {
+          "position": 21,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Sleep need (min)": {
+          "position": 22,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Sleep debt (min)": {
+          "position": 23,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Sleep efficiency %": {
+          "position": 24,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 1
+        },
+        "Sleep consistency %": {
+          "position": 25,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 3
+        }
+      }
+    },
+    "sleeps": {
+      "column_order": [
+        "Cycle start time",
+        "Cycle end time",
+        "Cycle timezone",
+        "Sleep onset",
+        "Wake onset",
+        "Sleep performance %",
+        "Respiratory rate (rpm)",
+        "Asleep duration (min)",
+        "In bed duration (min)",
+        "Light sleep duration (min)",
+        "Deep (SWS) duration (min)",
+        "REM duration (min)",
+        "Awake duration (min)",
+        "Sleep need (min)",
+        "Sleep debt (min)",
+        "Sleep efficiency %",
+        "Sleep consistency %",
+        "Nap"
+      ],
+      "column_count": 18,
+      "row_count": 139,
+      "columns": {
+        "Cycle start time": {
+          "position": 0,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Cycle end time": {
+          "position": 1,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 1
+        },
+        "Cycle timezone": {
+          "position": 2,
+          "type": "utc_offset",
+          "format": "UTC±HH:MM",
+          "empty_count": 0
+        },
+        "Sleep onset": {
+          "position": 3,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Wake onset": {
+          "position": 4,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Sleep performance %": {
+          "position": 5,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Respiratory rate (rpm)": {
+          "position": 6,
+          "type": "number",
+          "integral": false,
+          "max_decimal_places": 1,
+          "empty_count": 0
+        },
+        "Asleep duration (min)": {
+          "position": 7,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "In bed duration (min)": {
+          "position": 8,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Light sleep duration (min)": {
+          "position": 9,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Deep (SWS) duration (min)": {
+          "position": 10,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "REM duration (min)": {
+          "position": 11,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Awake duration (min)": {
+          "position": 12,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Sleep need (min)": {
+          "position": 13,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Sleep debt (min)": {
+          "position": 14,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Sleep efficiency %": {
+          "position": 15,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Sleep consistency %": {
+          "position": 16,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 27
+        },
+        "Nap": {
+          "position": 17,
+          "type": "boolean",
+          "literals": [
+            "true",
+            "false"
+          ],
+          "empty_count": 0
+        }
+      }
+    },
+    "workouts": {
+      "column_order": [
+        "Cycle start time",
+        "Cycle end time",
+        "Cycle timezone",
+        "Workout start time",
+        "Workout end time",
+        "Duration (min)",
+        "Activity name",
+        "Activity Strain",
+        "Energy burned (cal)",
+        "Max HR (bpm)",
+        "Average HR (bpm)",
+        "HR Zone 1 %",
+        "HR Zone 2 %",
+        "HR Zone 3 %",
+        "HR Zone 4 %",
+        "HR Zone 5 %",
+        "GPS enabled"
+      ],
+      "column_count": 17,
+      "row_count": 326,
+      "columns": {
+        "Cycle start time": {
+          "position": 0,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Cycle end time": {
+          "position": 1,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 2
+        },
+        "Cycle timezone": {
+          "position": 2,
+          "type": "utc_offset",
+          "format": "UTC±HH:MM",
+          "empty_count": 0
+        },
+        "Workout start time": {
+          "position": 3,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Workout end time": {
+          "position": 4,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Duration (min)": {
+          "position": 5,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Activity name": {
+          "position": 6,
+          "type": "text",
+          "distinct_value_count": 11,
+          "min_length": 5,
+          "max_length": 22,
+          "empty_count": 0
+        },
+        "Activity Strain": {
+          "position": 7,
+          "type": "number",
+          "integral": false,
+          "max_decimal_places": 1,
+          "empty_count": 0
+        },
+        "Energy burned (cal)": {
+          "position": 8,
+          "type": "number",
+          "integral": false,
+          "max_decimal_places": 1,
+          "empty_count": 0,
+          "energy_unit_token": "cal",
+          "energy_unit_recognised": true
+        },
+        "Max HR (bpm)": {
+          "position": 9,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "Average HR (bpm)": {
+          "position": 10,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "HR Zone 1 %": {
+          "position": 11,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "HR Zone 2 %": {
+          "position": 12,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "HR Zone 3 %": {
+          "position": 13,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "HR Zone 4 %": {
+          "position": 14,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "HR Zone 5 %": {
+          "position": 15,
+          "type": "number",
+          "integral": true,
+          "max_decimal_places": 0,
+          "empty_count": 0
+        },
+        "GPS enabled": {
+          "position": 16,
+          "type": "boolean",
+          "literals": [
+            "true",
+            "false"
+          ],
+          "empty_count": 0
+        }
+      }
+    },
+    "journal_entries": {
+      "column_order": [
+        "Cycle start time",
+        "Cycle end time",
+        "Cycle timezone",
+        "Question text",
+        "Answered yes",
+        "Notes"
+      ],
+      "column_count": 6,
+      "row_count": 444,
+      "columns": {
+        "Cycle start time": {
+          "position": 0,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 0
+        },
+        "Cycle end time": {
+          "position": 1,
+          "type": "timestamp",
+          "format": "%Y-%m-%d %H:%M:%S",
+          "timezone_aware": false,
+          "empty_count": 4
+        },
+        "Cycle timezone": {
+          "position": 2,
+          "type": "utc_offset",
+          "format": "UTC±HH:MM",
+          "empty_count": 0
+        },
+        "Question text": {
+          "position": 3,
+          "type": "text",
+          "distinct_value_count": 4,
+          "min_length": 18,
+          "max_length": 40,
+          "empty_count": 0
+        },
+        "Answered yes": {
+          "position": 4,
+          "type": "boolean",
+          "literals": [
+            "true",
+            "false"
+          ],
+          "empty_count": 0
+        },
+        "Notes": {
+          "position": 5,
+          "type": "text",
+          "distinct_value_count": 6,
+          "min_length": 7,
+          "max_length": 41,
+          "empty_count": 420
+        }
+      }
+    }
+  }
+}

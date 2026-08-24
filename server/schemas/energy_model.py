@@ -88,10 +88,20 @@ class EnergyUnit(str, Enum):
 
 
 class WeightSource(str, Enum):
-    """Чия вага пішла в Mifflin — аргумент профілю чи вагова серія Whoop."""
+    """Чия вага пішла в Mifflin — і чому серії Whoop тут немає.
+
+    Перевірено 24.08 на реальному експорті: **у Whoop немає колонки ваги ні в
+    `physiological_cycles.csv`, ні в `sleeps.csv`, ні в `workouts.csv`, ні в
+    `journal_entries.csv`** (журнал несе рівно чотири yes/no-питання, і жодне не про вагу).
+    Тому вага приходить лише з vault: `profile.weight_kg` — поточне значення, а
+    `weight_series[]` — датований лог для калібрування тренду.
+
+    Виявилось, що так навіть чистіше: вага лишається в Obsidian і доїжджає типізованим
+    аргументом, тобто межа «власний сервер ніколи не читає vault» не має винятку.
+    """
 
     PROFILE_ARG = "profile_arg"
-    WHOOP_SERIES = "whoop_series"
+    PROFILE_SERIES = "profile_series"
 
 
 class TrendConfidence(str, Enum):
