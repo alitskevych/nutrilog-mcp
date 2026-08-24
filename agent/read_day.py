@@ -47,6 +47,7 @@ class DayInputs:
     weight_series: list[dict] = field(default_factory=list)
     pantry_raw: str = ""
     supplements_raw: str = ""
+    supplement_stack: list[dict] = field(default_factory=list)
 
     @property
     def empty_journal(self) -> bool:
@@ -82,6 +83,59 @@ async def _read(session: ClientSession, path: str, *, stage: str, trace=None) ->
         return json.loads(body).get("content", body)
     except json.JSONDecodeError:
         return body
+
+
+# "| Vitamin D3 2000 IU | 1 капсула |" under a "## Ранок, 08:30, без жиру" heading.
+SLOT_HEADING = re.compile(r"(?P<time>[01]\d:[0-5]\d|2[0-3]:[0-5]\d)")
+DOSE_CELL = re.compile(r"^(?P<dose>\d+(?:[.,]\d+)?)\s*(?P<unit>\S+)")
+DOSE_UNITS = {
+    "капсула": "capsule", "капсули": "capsule", "капсул": "capsule",
+    "таблетка": "tablet", "таблетки": "tablet", "таблеток": "tablet",
+    "мг": "mg", "мкг": "mcg", "мл": "ml", "г": "g", "мо": "iu",
+}
+
+
+def _parse_supplements(note: str, catalogue: dict[str, str]) -> list[dict]:
+    """Turn the supplements note into intake items the tool will accept.
+
+    The note is a human table of label names; `catalogue` maps those names to product ids,
+    so a product the note mentions but the catalogue does not carry is simply not sent —
+    the tool would report it as `unmatched_products`, and inventing an id to avoid that
+    would be inventing a composition too.
+    """
+    items: list[dict] = []
+    slot_time: str | None = None
+    with_fat = False
+
+    for line in note.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            heading = stripped[3:]
+            found = SLOT_HEADING.search(heading)
+            slot_time = found.group("time") if found else None
+            with_fat = "з їжею" in heading or "з жиром" in heading
+            continue
+        match = TABLE_ROW.match(stripped)
+        if not match or slot_time is None:
+            continue
+        label = match.group("key").strip()
+        product_id = catalogue.get(label)
+        if product_id is None:
+            continue
+        dose = DOSE_CELL.match(match.group("value").strip())
+        if dose is None:
+            continue
+        unit = DOSE_UNITS.get(dose.group("unit").lower().rstrip("."))
+        if unit is None:
+            continue
+        items.append({
+            "product_id": product_id,
+            "dose": float(dose.group("dose").replace(",", ".")),
+            "unit": unit,
+            "time_hhmm": slot_time,
+            "with_fat": with_fat,
+        })
+    return items
 
 
 def _parse_journal(note: str) -> list[dict]:
@@ -156,6 +210,16 @@ async def read_day(
     supplements = await _read(session, SUPPLEMENTS_NOTE, stage=f"reading {SUPPLEMENTS_NOTE}", trace=trace)
 
     profile, policy, weights = _parse_profile(profile_raw)
+
+    # Label name -> product id, read from the committed catalogue rather than hard-coded, so
+    # a rename in the data cannot silently drop a product from the stack.
+    from server.sources import loaders
+
+    catalogue = {
+        product["label_name"]: product_id
+        for product_id, product in loaders.supplement_products().items()
+    }
+
     return DayInputs(
         date=date,
         note_path=note_path,
@@ -165,6 +229,7 @@ async def read_day(
         weight_series=weights,
         pantry_raw=pantry,
         supplements_raw=supplements,
+        supplement_stack=_parse_supplements(supplements, catalogue),
     )
 
 
@@ -182,5 +247,6 @@ def render(inputs: DayInputs) -> str:
         lines.append(f"    {key} = {value}")
     lines.append(f"  weight series  {len(inputs.weight_series)} points")
     lines.append(f"  pantry         {len(inputs.pantry_raw)} chars")
-    lines.append(f"  supplements    {len(inputs.supplements_raw)} chars")
+    lines.append(f"  supplements    {len(inputs.supplements_raw)} chars, "
+                 f"{len(inputs.supplement_stack)} products parsed")
     return "\n".join(lines)

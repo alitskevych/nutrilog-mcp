@@ -34,6 +34,7 @@ class FailureClass(str, Enum):
     OBSIDIAN_NOTE_NOT_FOUND = "OBSIDIAN_NOTE_NOT_FOUND"
     OBSIDIAN_UNREACHABLE = "OBSIDIAN_UNREACHABLE"
     OBSIDIAN_TLS_UNTRUSTED = "OBSIDIAN_TLS_UNTRUSTED"
+    NUTRILOG_TOOL_REFUSED = "NUTRILOG_TOOL_REFUSED"
     NUTRILOG_UNREACHABLE = "NUTRILOG_UNREACHABLE"
     INFERENCE_UNAVAILABLE = "INFERENCE_UNAVAILABLE"
     UNCLASSIFIED = "UNCLASSIFIED"
@@ -102,6 +103,27 @@ TAXONOMY: tuple[FailureSpec, ...] = (
         ),
         how_to_provoke="unset SSL_CERT_FILE while the endpoint is HTTPS",
         signatures=("certificate verify failed", "self signed", "self-signed", "sslcertverification"),
+    ),
+    FailureSpec(
+        FailureClass.NUTRILOG_TOOL_REFUSED,
+        exit_code=21,
+        summary="a tool on the custom server refused the call",
+        remediation=(
+            "the refusal names its own code — PROFILE_INCOMPLETE, WHOOP_DAY_MISSING, "
+            "UNIT_UNCONVERTIBLE, CONSTRAINT_NOT_EVALUABLE and the rest are documented in "
+            "docs/errors.md. A refusal is an answer: the tool declined rather than guessing."
+        ),
+        how_to_provoke="run with --profile-note profile-incomplete.md",
+        signatures=(
+            "profile_incomplete", "whoop_day_missing", "whoop_unit_unrecognised",
+            "whoop_cycle_ambiguous", "unit_unconvertible", "constraint_not_evaluable",
+            "contradictory_constraints", "gap_invalid", "persist_without_date",
+            "catalog_version_mismatch", "reference_table_unavailable", "ledger",
+            # A schema violation is the same refusal caught one layer earlier. The class is
+            # about what went wrong, not about which layer noticed — a caller who omitted
+            # `height_cm` needs the same answer whether Pydantic or the tool body said no.
+            "validation error", "field required",
+        ),
     ),
     FailureSpec(
         FailureClass.NUTRILOG_UNREACHABLE,

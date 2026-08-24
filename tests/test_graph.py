@@ -1,0 +1,333 @@
+"""Exercises the flow's decisions without a model, a network or a running server.
+
+The graph's shape is the interesting part, and none of it needs a provider: the branches read
+tool output, the iteration limits are counted by the graph, and the model's two jobs are
+behind an interface. So a fake tool caller plus the deterministic stand-in drive the whole
+thing, and the branch a given day takes becomes an assertion rather than something you watch
+scroll past.
+
+The test that matters most is `test_upper_intake_level_is_never_relaxed`. Everything else here
+could be wrong and the project would still be defensible; that one going wrong would make the
+tool advise exceeding a published limit.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+
+import pytest
+
+from agent.graph import (
+    MAX_PLAN_PASSES,
+    MAX_RESOLVE_PASSES,
+    PLANNABLE_KCAL_MIN,
+    _food_micronutrients,
+    _macro_totals,
+    _nutrient_ceilings,
+    _profile_args,
+    build_graph,
+)
+from agent.model import Correction, StubModel
+
+PROFILE = {"sex": "male", "age_years": 33, "height_cm": 181, "weight_kg": 78, "goal": "lose"}
+PANTRY = [{
+    "id": "usda:1", "name": "Cottage cheese", "source": "usda_local",
+    "kcal_per_100g": 81, "protein_g_per_100g": 10.45, "fat_g_per_100g": 2.27,
+    "carb_g_per_100g": 4.76, "fiber_g_per_100g": 0.0,
+    "min_g": 50, "max_g": 400, "step_g": 25,
+}]
+
+
+def _entry(index: int, kcal: float, protein: float, micros: dict | None = None) -> dict:
+    return {
+        "index": index, "resolved_id": f"x:{index}", "name": f"dish {index}",
+        "source": "office_catalog", "provenance": "estimated_from_components",
+        "grams": 100.0, "fraction_applied": 1.0,
+        "macros": {"kcal": kcal, "protein_g": protein, "fat_g": 1.0, "carb_g": 1.0, "fiber_g": 1.0},
+        "micros": micros, "confidence": 0.9, "components_used": [],
+    }
+
+
+def _resolved(entries: list[dict], unresolved: list[dict] | None = None) -> dict:
+    return {
+        "entries": entries, "unresolved": unresolved or [], "warnings": [],
+        "coverage": 1.0, "degraded": False, "errors": [], "persisted": False,
+        "catalog_version": "test", "reference_dates": {},
+    }
+
+
+def _energy(remaining_kcal: float, remaining_protein: float, *, reason: str = "default") -> dict:
+    return {
+        "date": "2026-01-01", "cycle_key": "2026-01-01", "cycle_source": "whoop_cycle",
+        "expenditure": {"model": "reconciled", "bmr_kcal": 1700.0, "whoop_total_kcal": 2180.0,
+                        "activity_residual_kcal": 480.0, "tdee_kcal": 2180.0,
+                        "unit_detected": "kcal", "cycle_hours": 24.0, "bmr_basis": {}},
+        "reconciliation": None,
+        "target": {"deficit_kcal_applied": 500, "reason": reason, "recovery_pct": 62},
+        "remaining": {"kcal": remaining_kcal, "protein_g": remaining_protein, "fiber_g": 0.0},
+        "flags": [], "policy_effective": {},
+    }
+
+
+def _plan(feasible: bool, *, relaxations: list[dict] | None = None) -> dict:
+    if feasible:
+        return {"feasible": True,
+                "options": [{"items": [{"id": "usda:1", "name": "Cottage cheese", "grams": 300}],
+                             "totals": {"kcal": 243.0, "protein_g": 31.4, "fat_g": 6.8,
+                                        "carb_g": 14.3, "fiber_g": 0.0},
+                             "satisfies": {"kcal": True, "protein": True, "fiber": True},
+                             "constraint_notes": [], "score": 500.0}],
+                "infeasibility": None,
+                "search": {"candidates_considered": 1, "combinations_evaluated": 15,
+                           "method": "exhaustive"}}
+    return {"feasible": False, "options": [],
+            "infeasibility": {"binding_constraint": "PROTEIN_FLOOR_VS_KCAL_CEILING",
+                              "explanation": "not enough headroom",
+                              "slack_needed": {"kcal": 200.0, "protein_g": 0.0},
+                              "relaxation_suggestions": relaxations if relaxations is not None
+                              else [{"constraint": "gap.fiber_g_min", "minimal_change": "11 → 0 g"}]},
+            "search": {"candidates_considered": 1, "combinations_evaluated": 15,
+                       "method": "exhaustive"}}
+
+
+@dataclass
+class FakeCaller:
+    """Replays canned tool output and records every call, in order."""
+
+    responses: dict
+    calls: list[tuple[str, dict]] = field(default_factory=list)
+
+    async def __call__(self, name: str, arguments: dict) -> dict:
+        self.calls.append((name, arguments))
+        value = self.responses[name]
+        if isinstance(value, list):
+            index = min(sum(1 for call in self.calls if call[0] == name) - 1, len(value) - 1)
+            return value[index]
+        return value
+
+    def names(self) -> list[str]:
+        return [name for name, _ in self.calls]
+
+
+def _run(responses: dict, entries: list[dict], *, model=None, inputs: dict | None = None):
+    caller = FakeCaller(responses)
+    stub = model or StubModel()
+    graph = build_graph(caller, stub, PANTRY)
+    state = asyncio.run(graph.ainvoke({
+        "date": "2026-01-01",
+        "inputs": inputs if inputs is not None else {"profile": PROFILE, "supplement_stack": []},
+        "entries": entries,
+    }))
+    return state, caller, stub
+
+
+# ─── branch selection ────────────────────────────────────────────────────────
+
+
+def test_clean_day_short_circuits_before_the_planner() -> None:
+    """The proof the flow is not a fixed sequence: nothing left, so nothing is planned."""
+    state, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 2000, 150)]),
+         "evaluate_daily_energy_model": _energy(-316, -3.3)},
+        [{"raw_text": "порція"}],
+    )
+    assert caller.names() == ["resolve_food_entries", "evaluate_daily_energy_model"]
+    assert state["verdict"]
+    assert "plan_gap_closing_intake" not in caller.names()
+
+
+def test_a_remainder_too_small_to_plan_is_not_planned() -> None:
+    """Asking a planner to close 20 kcal is asking a pointless question."""
+    state, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 1900, 100)]),
+         "evaluate_daily_energy_model": _energy(PLANNABLE_KCAL_MIN - 1, 40)},
+        [{"raw_text": "порція"}],
+    )
+    assert "plan_gap_closing_intake" not in caller.names()
+
+
+def test_a_real_remainder_reaches_the_planner() -> None:
+    state, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 1500, 70)]),
+         "evaluate_daily_energy_model": _energy(378, 71),
+         "plan_gap_closing_intake": _plan(True)},
+        [{"raw_text": "порція"}],
+    )
+    assert "plan_gap_closing_intake" in caller.names()
+    assert state["plan"]["feasible"] is True
+
+
+def test_unresolved_entries_trigger_one_reinterpretation_pass() -> None:
+    unresolved = [{"index": 0, "raw_text": "авокадо 1", "reason": "PORTION_UNKNOWN", "candidates": []}]
+    state, caller, stub = _run(
+        {"resolve_food_entries": [_resolved([], unresolved), _resolved([_entry(0, 320, 4)])],
+         "evaluate_daily_energy_model": _energy(-100, -5)},
+        [{"raw_text": "авокадо 1"}],
+    )
+    assert caller.names().count("resolve_food_entries") == 2
+    assert ("interpret", "авокадо 1") in stub.calls
+    assert state["corrections"] and "200" in state["corrections"][0]["as"]
+
+
+def test_the_reinterpretation_loop_is_capped_by_the_graph() -> None:
+    """The cap is counted, not requested. A prompt asking nicely is not a limit."""
+    unresolved = [{"index": 0, "raw_text": "борщ", "reason": "NO_MATCH", "candidates": []}]
+    _, caller, _ = _run(
+        {"resolve_food_entries": _resolved([], unresolved),
+         "evaluate_daily_energy_model": _energy(-100, -5)},
+        [{"raw_text": "борщ"}],
+    )
+    assert caller.names().count("resolve_food_entries") <= MAX_RESOLVE_PASSES
+
+
+def test_an_infeasible_plan_is_retried_once_and_then_accepted() -> None:
+    _, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 1500, 70)]),
+         "evaluate_daily_energy_model": _energy(378, 71),
+         "plan_gap_closing_intake": _plan(False)},
+        [{"raw_text": "порція"}],
+    )
+    assert caller.names().count("plan_gap_closing_intake") == MAX_PLAN_PASSES
+
+
+def test_an_infeasible_result_still_produces_a_verdict() -> None:
+    """`feasible: false` is a success, so it has to reach the note rather than stop the run."""
+    state, _, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 1500, 70)]),
+         "evaluate_daily_energy_model": _energy(378, 71),
+         "plan_gap_closing_intake": _plan(False)},
+        [{"raw_text": "порція"}],
+    )
+    assert state["verdict"]
+    assert "PROTEIN_FLOOR_VS_KCAL_CEILING" in state["verdict"]
+
+
+# ─── the rule with no exception ──────────────────────────────────────────────
+
+
+def test_upper_intake_level_is_never_relaxed() -> None:
+    """The one thing in this file that must not be wrong.
+
+    When the only relaxation on offer is a nutrient ceiling, the graph declines to relax
+    anything and keeps the infeasible result. Raising a published limit to make a plan fit
+    would be advising someone to exceed it.
+    """
+    state, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 1500, 70)]),
+         "evaluate_daily_energy_model": _energy(378, 71),
+         "plan_gap_closing_intake": _plan(
+             False, relaxations=[{"constraint": "gap.nutrient_ceilings", "minimal_change": "raise it"}]
+         )},
+        [{"raw_text": "порція"}],
+    )
+    assert state.get("relaxations") in (None, [])
+    assert state["plan"]["feasible"] is False
+    assert any("no relaxation is permitted" in line for line in state["trace"])
+    # Only the first attempt calls the planner; there is nothing legitimate to retry with.
+    assert caller.names().count("plan_gap_closing_intake") == 1
+
+
+def test_a_permitted_relaxation_is_named_in_the_verdict() -> None:
+    """Relaxing silently is the failure mode; the verdict has to say which and why."""
+    state, _, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 1500, 70)]),
+         "evaluate_daily_energy_model": _energy(378, 71),
+         "plan_gap_closing_intake": [_plan(False), _plan(True)]},
+        [{"raw_text": "порція"}],
+    )
+    assert state["relaxations"]
+    assert "Послаблено констрейнт" in state["verdict"]
+    assert "не послаблюється ніколи" in state["verdict"]
+
+
+# ─── the tool-to-tool dependency ─────────────────────────────────────────────
+
+
+def test_food_micronutrients_reach_the_supplement_check_with_their_basis() -> None:
+    """Dropping the basis here is the one change that collapses the whole ul_scope design."""
+    micros = {"zinc": {"amount": 5.6, "unit": "mg", "basis": "as_nutrient", "pool": "food"}}
+    _, caller, _ = _run(
+        {"resolve_food_entries": _resolved([_entry(0, 1500, 70, micros), _entry(1, 200, 5, micros)]),
+         "evaluate_daily_energy_model": _energy(-100, -5),
+         "check_supplement_stack": {"accumulators": [], "violations": [], "within_limits": [],
+                                    "no_reference": [], "scope_blocked": [], "unmatched_products": [],
+                                    "adherence": None, "micro_coverage": 1.0,
+                                    "reference_version": "test"}},
+        [{"raw_text": "порція"}],
+        inputs={"profile": PROFILE,
+                "supplement_stack": [{"product_id": "supp:x", "dose": 1, "unit": "capsule"}]},
+    )
+    call = next(args for name, args in caller.calls if name == "check_supplement_stack")
+    passed = call["food_micronutrients"]["zinc"]
+    assert passed["basis"] == "as_nutrient", "a basis-less amount cannot be compared to a limit"
+    assert passed["pool"] == "food"
+    assert passed["amount"] == pytest.approx(11.2), "both entries summed, not just the first"
+
+
+def test_nutrient_ceilings_are_derived_from_measured_headroom() -> None:
+    ceilings = _nutrient_ceilings({
+        "within_limits": [
+            {"nutrient": "magnesium", "observed": 300.0, "limit": 350.0, "unit": "mg", "headroom_pct": 14},
+            {"nutrient": "zinc", "observed": 40.0, "limit": 40.0, "unit": "mg", "headroom_pct": 0},
+        ]
+    })
+    assert len(ceilings) == 1, "a nutrient with no headroom is not a ceiling to plan under"
+    assert ceilings[0] == {"nutrient": "magnesium", "basis": "as_nutrient",
+                          "headroom_amount": 50.0, "unit": "mg"}
+
+
+# ─── the arithmetic the graph does itself ────────────────────────────────────
+
+
+def test_unresolved_entries_contribute_nothing_to_the_totals() -> None:
+    """An entry with an unknown portion has unknown calories; inventing some would be worse."""
+    totals = _macro_totals(_resolved([_entry(0, 400, 20)], [{"index": 1, "raw_text": "борщ",
+                                                             "reason": "NO_MATCH", "candidates": []}]))
+    assert totals["kcal"] == 400
+
+
+def test_profile_is_passed_through_for_the_tool_to_judge() -> None:
+    """A missing field must reach the tool as a refusal, not die here as a KeyError."""
+    partial = _profile_args({"profile": {k: v for k, v in PROFILE.items() if k != "height_cm"}})
+    assert "height_cm" not in partial
+    assert partial["weight_kg"] == 78.0
+    assert isinstance(partial["age_years"], int)
+
+
+def test_absent_micros_do_not_become_zero(caplog) -> None:
+    assert _food_micronutrients(_resolved([_entry(0, 100, 5, None)])) == {}
+
+
+# ─── the model's own boundaries ──────────────────────────────────────────────
+
+
+def test_the_model_declines_to_choose_between_near_equal_candidates() -> None:
+    """Guessing between near-equals is what produces a silently wrong day."""
+    stub = StubModel()
+    close = stub.interpret("мигдаль", "AMBIGUOUS_MULTI_MATCH",
+                           [{"id": "a", "score": 0.967}, {"id": "b", "score": 0.95}])
+    clear = stub.interpret("мигдаль", "AMBIGUOUS_MULTI_MATCH",
+                           [{"id": "a", "score": 0.96}, {"id": "b", "score": 0.70}])
+    assert close.give_up is True
+    assert clear.resolved_id == "a"
+
+
+def test_a_confirmation_is_not_offered_for_an_unknown_portion() -> None:
+    """`PORTION_UNKNOWN` means the food is known. Confirming it again changes nothing."""
+    stub = StubModel()
+    proposal = stub.interpret("щось невідоме", "PORTION_UNKNOWN", [{"id": "a", "score": 0.99}])
+    assert proposal.resolved_id is None
+    assert proposal.give_up is True
+
+
+def test_the_verdict_renders_only_what_the_tools_returned() -> None:
+    stub = StubModel()
+    verdict = stub.render_verdict({"date": "2026-01-01", "energy": _energy(260, 55)})
+    assert "260" in verdict
+    assert "500" in verdict
+    assert "invent" not in verdict.lower()
+
+
+def test_an_empty_day_says_so_rather_than_returning_nothing() -> None:
+    assert "Нічого не залоговано" in StubModel().render_verdict({"date": "2026-01-01"})

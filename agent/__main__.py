@@ -7,7 +7,9 @@ listening:
     make doctor                 # terminal 2 — both connections plus the model path
     make agent DAY=2026-08-23   # terminal 2 — one run
 
-Only `--doctor` is implemented so far; the run loop lands with T30.
+Branches in the run are conditional edges on tool output, not model decisions — see
+`agent/graph.py`. With no model configured the graph runs against a deterministic stand-in,
+so the flow is exercisable before a provider key exists.
 """
 
 from __future__ import annotations
@@ -40,7 +42,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="alias for --doctor, the name used in the spec's demo checklist",
     )
-    parser.add_argument("--date", help="day to run, YYYY-MM-DD (T30)")
+    parser.add_argument("--date", help="day to run, YYYY-MM-DD")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the verdict diff instead of writing it — the honest answer to 'identify a side effect'",
+    )
+    parser.add_argument(
+        "--verbose", action="store_true", help="also print the raw tool output for each stage"
+    )
     parser.add_argument(
         "--profile-note",
         default="profile.md",
@@ -56,58 +66,28 @@ def main(argv: list[str] | None = None) -> int:
         return code
 
     if args.date:
-        return _read_stage(args)
+        return _run(args)
 
-    parser.error("nothing to do yet: pass --doctor or --date. The full loop lands with T30.")
+    parser.error("nothing to do: pass --doctor to check the connections, or --date to run a day.")
     return 2
 
 
-def _read_stage(args) -> int:
-    """Stage one of the run, and the only place the abort rule can be demonstrated.
-
-    Every failure of the approved server surfaces here as a typed message and a distinct
-    exit code — never a traceback, and never a partial verdict. The remaining stages land
-    with T30 on top of exactly this.
-    """
+def _run(args) -> int:
+    """A full agent run: read the vault, walk the graph, write the verdict back."""
     import asyncio as _asyncio
 
-    from agent.connections import HttpTrace, obsidian_spec, open_session
-    from agent.failures import AgentAborted, classify, describe, leaves, render as render_failure
-    from agent.read_day import read_day, render as render_inputs
+    from agent.run import run_day
 
-    env = _env()
-    # Owned here, not inside open_session: a refused key fails during negotiation, and the
-    # status has to outlive the context manager to be classifiable.
-    trace = HttpTrace()
-
-    async def go() -> int:
-        try:
-            async with open_session(obsidian_spec(env), trace) as (session, _):
-                inputs = await read_day(session, args.date, profile_note=args.profile_note, trace=trace)
-        except BaseException as error:  # noqa: BLE001 — a traceback is not an answer
-            # A typed abort raised inside the session is wrapped by anyio's task group, so
-            # `except AgentAborted` never sees it. Look for one among the leaves instead:
-            # it already knows its class and its stage, and re-classifying the wrapper would
-            # lose both.
-            aborted = next(
-                (leaf for leaf in leaves(error) if isinstance(leaf, AgentAborted)), None
-            )
-            if aborted is not None:
-                print(render_failure(
-                    aborted.spec, aborted.detail, stage=f"reading inputs for {args.date}"
-                ))
-                return aborted.spec.exit_code
-            spec = classify(error, hint=trace.hint())
-            print(render_failure(spec, describe(error), stage="opening the Obsidian connection"))
-            return spec.exit_code
-
-        print(render_inputs(inputs))
-        print()
-        print("stage one complete. Resolution, the energy model, the supplement check and the")
-        print("verdict write land with T30 — they run against exactly these inputs.")
-        return 0
-
-    return _asyncio.run(go())
+    outcome = _asyncio.run(
+        run_day(
+            args.date,
+            _env(),
+            profile_note=args.profile_note,
+            apply_write=not args.dry_run,
+            verbose=args.verbose,
+        )
+    )
+    return outcome.exit_code
 
 
 if __name__ == "__main__":

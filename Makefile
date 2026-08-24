@@ -1,5 +1,5 @@
 # Two separate start commands, on purpose — see README.
-.PHONY: server agent doctor list-tools read-day capture-obsidian gen-docs reset-state demo demo-dry secret-sweep record-fixtures test data data-refetch whoop-verify
+.PHONY: server agent agent-dry agent-verbose doctor list-tools read-day capture-obsidian gen-docs reset-state demo demo-dry secret-sweep record-fixtures test data data-refetch whoop-verify
 
 server:                       ## terminal 1: the custom MCP server, listening before the agent exists
 	uv run python -m server
@@ -9,6 +9,12 @@ list-tools:                   ## introspect the tool set without binding a port
 
 agent:                        ## terminal 2: one agent run (DAY=YYYY-MM-DD)
 	uv run python -m agent --date $(DAY)
+
+agent-dry:                    ## the same, printing the verdict diff instead of writing it
+	uv run python -m agent --date $(DAY) --dry-run
+
+agent-verbose:                ## the same, plus the raw tool output for every stage
+	uv run python -m agent --date $(DAY) --verbose
 
 doctor:                       ## both MCP connections + inference provider, one screenful
 	uv run python -m agent --doctor
