@@ -89,8 +89,34 @@ def test_it_states_what_it_is_not(doc: str) -> None:
     """Accounting, not prescription — and the refusals are the evidence, not the claim."""
     section = doc.split("On what this system claims to be")[1]
     assert "Not prescription" in section
-    for refusal in ("PROFILE_INCOMPLETE", "scope_blocked", "PORTION_UNKNOWN", "feasible: false"):
-        assert refusal in section
+    for refusal in ("missing profile field", "scope_blocked", "PORTION_UNKNOWN", "feasible: false"):
+        assert refusal in section, refusal
+
+
+def test_every_code_the_rationale_names_can_actually_be_emitted(doc: str) -> None:
+    """A rationale that cites a code the system cannot produce is citing a wish.
+
+    This caught `PROFILE_INCOMPLETE`, which the document offered as the example of declining
+    rather than guessing. The tool declines — but the five profile fields are declared
+    required, so the input schema refuses first and the code never reaches a caller. The
+    behaviour was right and the citation was not, which is the worst combination: it reads as
+    verified.
+    """
+    import re
+
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    source = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((root / "server").rglob("*.py")) + sorted((root / "agent").rglob("*.py"))
+    )
+    # Codes are SCREAMING_SNAKE with at least one underscore, which excludes prose acronyms.
+    cited = {code for code in re.findall(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b", doc)}
+    ignore = {"README", "SR_LEGACY", "OPENROUTER_API_KEY", "LLM_MODEL", "SSL_CERT_FILE",
+              "OBSIDIAN_API_KEY", "OBSIDIAN_MCP_URL", "NUTRILOG_MCP_URL", "DESIGN_RATIONALE"}
+    for code in sorted(cited - ignore):
+        assert code in source, f"{code} is cited in DESIGN_RATIONALE.md and exists nowhere in the code"
 
 
 def test_no_safety_language(doc: str) -> None:

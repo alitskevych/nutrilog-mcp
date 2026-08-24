@@ -19,7 +19,7 @@ Three properties made Obsidian the right choice rather than merely an allowed on
 **The approved repository is itself the MCP server.** Since 4.0.0 the plugin serves `/mcp/`
 over Streamable HTTP from inside Obsidian. No third-party wrapper is involved, so the
 "unmaintained or unverifiable substitute" question never arises. Installed here: 5.1.0.
-Worth knowing: **anything at or below 3.6.2 has no MCP at all** — verified against the
+Worth knowing: **anything at or below 3.6.2 has no MCP at all**, per the
 repository's releases — so the version is a real constraint, not a formality.
 
 **Its lifecycle is genuinely independent of the agent.** The server runs inside a desktop
@@ -57,7 +57,8 @@ does not survive a follow-up question.
 ### `resolve_food_entries`
 
 **What crosses the boundary:** a decision about *what was eaten and how much*, made against
-three data sources with an explicit precedence, plus a persistent alias store.
+three declared data sources with an explicit precedence — two of them implemented — plus a
+persistent alias store.
 
 The model cannot do this. Turning «рибні котлетки зі спагеті, зʼїв половину» into 110.5 g
 across four USDA rows requires a curated composition table, a portion table, and a fallback
@@ -78,7 +79,7 @@ downstream.
 **What crosses the boundary:** a dataset the model has never seen, plus a policy the user
 declared.
 
-This tool was originally called `compute_energy_balance`, and the rename is the rationale.
+`compute_energy_balance` was the rejected candidate name for this tool, and rejecting it is the rationale.
 The old name advertised arithmetic, which invites the sharpest possible objection: *Mifflin
 is four multiplications, any model knows it by heart, and a tool whose core is arithmetic the
 caller could do itself is a helper rather than something at an MCP boundary.* That objection
@@ -105,10 +106,12 @@ What is here instead cannot be done without the dataset:
 anywhere, and a unit system that is genuinely counter-intuitive.
 
 There is no canonical machine-readable DRI dataset. NIH ODS is a secondary republisher whose
-site returns 403 to automated requests. The canon is five to seven NASEM/IOM reports from
-1997 to 2019, and the most recent consolidated tables are Appendix J of the 2019
-sodium/potassium report. `data/scrape_nasem_appj.py` scrapes 792 rows from it — no number is
-hand-entered, and every row carries its report, its year, and its footnote verbatim.
+site returns 403 to automated requests. The canon is **seven** NASEM/IOM reports from
+1997 to 2019 — counted in the data, not estimated — and the most recent consolidated tables
+are Appendix J of the 2019 sodium/potassium report. `data/scrape_nasem_appj.py` scrapes 792
+rows from it. No number is hand-entered; every row carries its report and its year; 247 of
+the 792 carry a nutrient-specific footnote verbatim, and the remaining 545 carry an explicit
+absence marker rather than an invented quote.
 
 But the reason this belongs behind a tool is narrower and sharper: **for three nutrients the
 limit is expressed in a different basis than the one a tracker naturally sums in**, and a
@@ -124,11 +127,16 @@ Two more distinctions the tool owns:
 
 - **`ul_scope`.** Magnesium's limit says, in its own words, "intake from a pharmacological
   agent only and do not include intake from food and water". Comparing whole-diet magnesium
-  against 350 mg flags a healthy diet, because food magnesium alone approaches it. Hence
-  `scope_blocked`: for a `TOTAL`-scope limit with no food contribution supplied, the tool
-  **refuses to evaluate the rule** rather than comparing mismatched totals. Refusing is a
-  more useful answer than a number that is above the line for the wrong reason.
-- **`evidence_tier` and `endpoint`.** Three of the five interaction rules rest on
+  against 350 mg flags a healthy diet, because food magnesium alone approaches it. So a
+  `PHARMACOLOGICAL_ONLY` limit is compared against the supplemental pool alone, which is
+  what makes magnesium 400 against 350 a real violation rather than an artefact.
+
+  The `TOTAL`-scope limits are the mirror image, and they are where `scope_blocked` comes
+  from: zinc's 40 mg is written for the whole diet, so comparing 45 mg of *supplemental*
+  zinc against it is not a comparison worth making. With no food contribution supplied the
+  tool **refuses to evaluate the rule** rather than producing a number that is above the line
+  for the wrong reason. Two scopes, two different reasons, and only the second one blocks.
+- **`evidence_tier` and `endpoint`.** Five of the six interaction rules rest on
   single-meal absorption studies that never reach a blood marker. Zinc↔copper reaches a
   clinical outcome and is tier 1; calcium↔therapeutic iron is a large absorption effect and
   gets timing advice; vitamin C↔iron is informational. The primary vitamin D paper says it in
@@ -142,8 +150,9 @@ constraints — and, more importantly, a *proof of impossibility* when there is 
 
 Greedy on calories breaks the protein floor; greedy on protein breaks the calorie ceiling;
 masses move in fixed steps; and violations from the supplement check arrive as typed
-constraints. On the committed pantry, protein alone fits in 518 kcal while protein together
-with the fibre floor needs 676 against a ceiling of 520. A row filter cannot produce that
+constraints. On the committed pantry, against the contract example's gap
+(520 kcal, 48 g protein, 11 g fibre), protein alone fits in 518.5 kcal while protein together
+with the fibre floor needs 676.5. A row filter cannot produce that
 distinction, and the distinction is the whole answer.
 
 The part that makes this a tool rather than a query: **`feasible: false` is a success**, and
@@ -189,12 +198,13 @@ Obsidian  ──▶ journal, profile, policy, pantry, supplements
                 ▼
         evaluate_daily_energy_model
                 │  recovery 38% < 45%  ──▶ deficit 500 becomes 250
-                │  protein 1.09 g/kg   ──▶ a different path than plain calories left
+                │  protein 0.89 g/kg   ──▶ a different path than plain calories left
                 ▼
         check_supplement_stack
                 │  micros[] from step 1 feed food_micronutrients, or TOTAL limits block
                 │  violations become typed constraints
-                │  within_limits[].limit − observed becomes gap.nutrient_ceilings[]
+                │  within_limits[].limit − observed becomes gap.nutrient_ceilings[],
+                │  in the unit and basis the limit was written in
                 ▼
         plan_gap_closing_intake
                 │  feasible: false ──▶ relax one constraint, never the UL   (loop, max 2)
@@ -215,18 +225,21 @@ Three dependencies are real rather than decorative:
    computed, and the tool refuses with `CONSTRAINT_NOT_EVALUABLE` rather than accepting it
    and ignoring it.
 3. **Everything → Obsidian.** Every number in the verdict traces to text in the vault.
-   `weight_kg: 78` in `profile.md` becomes the argument `profile.weight_kg`, becomes the
-   protein floor 1.8 × 78 = 140 g, becomes `PROTEIN_FLOOR_BREACH`, becomes a line in the
-   note.
+   `protein_floor_g_per_kg: 1.8` in `profile.md` becomes the argument
+   `policy.protein_floor_g_per_kg`, meets the weight in force, gives a floor of 140 g,
+   and 69.4 g logged against it becomes `PROTEIN_FLOOR_BREACH` and then a line in the note.
 
 **Branches are properties of the data, not of the model's mood.** This is deliberate and it
 is the reason the three demo days are shaped the way they are. An LLM loop is deterministic
 only on paper: at a defence the model may resolve everything, decline to ask, accept an
 infeasible result and summarise. A branch that did not fire is a claim you did not show. So
-the clean day short-circuits after step 2 because its remainder really is ~0; the dirty day
-has a dish in neither source, a duplicate, an unknown unit, a 9-way ambiguous match, a
-sub-45 recovery and 400 mg of magnesium; the invalid day has a profile missing `height_cm`.
-`make demo` walks all of it.
+the clean day short-circuits after step 3, at the supplement check, because its remainder is
+−316 kcal — there is no gap to plan against; the dirty day has a dish in neither source, a
+duplicate, an unknown unit, a 5-way ambiguous match, a sub-45 recovery and 400 mg of
+magnesium; and the incomplete profile, reached with `--profile-note profile-incomplete.md`,
+is refused by the energy tool's schema. `make demo` walks the dirty day and one failure
+through a **fixed** call order — it is a mechanics check, not the graph — and the other days
+are `make agent-dry DAY=…`.
 
 **The custom server never reads the vault.** `profile.md`, `pantry.md` and `supplements.md`
 belong to Obsidian; the agent reads them and passes typed arguments. If the server read files
@@ -244,7 +257,10 @@ spawns the server as a child process and "startable independently" stops being d
 Cost: a port to manage and a certificate question to answer.
 
 **Our server is stateless; the plugin is not.** Revision 2026-07-28 fits our four tools,
-which are pure functions of their arguments plus fixed datasets. It also means the two
+which are pure functions of their arguments plus fixed datasets — three of them, at least:
+`resolve_food_entries` owns a persistent alias store, so the same call can return a different
+confidence after a confirmation. Transport statelessness is a separate claim and holds for
+all four: nothing is carried between requests by the connection. It also means the two
 connections negotiate different revisions, which needs explaining rather than hiding.
 
 **A scoped patch instead of a whole-note write.** The plugin offers both. `vault_patch` with
@@ -313,12 +329,13 @@ measures put one cup between 28 g and 339 g depending on the food, a 12-fold spr
 
 **Upper intake levels are population reference values.** The table carries its own exclusion
 clause: the UL does not apply to people taking the nutrient under medical supervision, or to
-those whose conditions change their sensitivity. So every violation is a **warning** carrying
-that clause verbatim, never a block; `clinician_override` exists in the schema; and the word
-"safe" appears nowhere in this system, because a population reference value is blind to
-medication, pregnancy and comorbidity.
+those whose conditions change their sensitivity. So every `UL_EXCEEDED` violation is a
+**warning** carrying that clause verbatim, never a block; `clinician_override` exists in the
+schema; and nothing the server serves or returns describes anything as safe — zero
+occurrences in the served schemas and in every tool result — because a population reference
+value is blind to medication, pregnancy and comorbidity.
 
-**Three of five interaction rules do not reach a blood marker.** Stated per rule, in the rule
+**Five of six interaction rules do not reach a blood marker.** Stated per rule, in the rule
 itself, via `evidence_tier` and `endpoint`. The honest answer to "will this change my
 ferritin?" for calcium↔iron and vitamin C↔iron is no.
 
@@ -364,7 +381,8 @@ to eat, and does not decide anything on a person's behalf: the deficit policy is
 declaration, read from their own note, and the planner works over what is already in their
 kitchen.
 
-Where it must decline, it declines rather than guessing — `PROFILE_INCOMPLETE` instead of a
+Where it must decline, it declines rather than guessing — a refused call naming the missing
+profile field instead of a
 population mean, `scope_blocked` instead of a mismatched comparison, `PORTION_UNKNOWN`
 instead of an invented weight, `feasible: false` instead of a plan that breaks a stated
 threshold. Declining is a result here, with a reason attached, and it is reported in the same

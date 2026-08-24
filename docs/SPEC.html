@@ -396,7 +396,7 @@ dl{margin:0}
   <h3>2.8 Нутрієнти: провенанс і де брати таблиці</h3>
   <ul class="bare">
     <li><strong>Канонічного машиночитного датасету DRI/UL не існує.</strong> NIH ODS — вторинний републікатор, і його сайт за Cloudflare-верифікацією віддає 403 на автоматичні запити. Не будуй на ньому пайплайн.</li>
-    <li>Канон — Food and Nutrition Board (NASEM/IOM), <strong>п'ять різних звітів 1997–2011</strong>. Найсвіжіші консолідовані UL-таблиці — Appendix J звіту «Dietary Reference Intakes for Sodium and Potassium» (2019), вільно на NCBI Bookshelf, віддають парсабельний HTML на звичайний GET.</li>
+    <li>Канон — Food and Nutrition Board (NASEM/IOM), <strong>сім різних звітів 1997–2019</strong>. Найсвіжіші консолідовані UL-таблиці — Appendix J звіту «Dietary Reference Intakes for Sodium and Potassium» (2019), вільно на NCBI Bookshelf, віддають парсабельний HTML на звичайний GET.</li>
     <li>Тому: <strong>скрейпи, а не набирай руками.</strong> Три поля провенансу на рядок — звіт, рік, <em>дослівна</em> зноска. «Звідки це число?» має п'ять різних відповідей, і кожна мусить бути в таблиці.</li>
     <li><strong>FDA Daily Values ≠ DRI.</strong> Окремий регуляторний набір (21 CFR 101.9), і числа не збігаються: DV вітаміну D = 20 мкг проти RDA 15 мкг. Тримай DV у фізично окремій таблиці й ніколи не підставляй замість RDA.</li>
   </ul>
@@ -658,7 +658,7 @@ catalog_version, reference_dates{}</code></pre></div>
       </dd></div>
       <div class="crow"><dt>Error conditions</dt><dd>
         <code>SOURCE_UNAVAILABLE</code> — OFF недосяжний або таймаут; <code>retryable: true</code>, ставить <code>degraded: true</code>, решта записів розв'язується нормально. <br>
-        <code>CATALOG_VERSION_MISMATCH</code> — запитана версія каталогу не збігається зі встановленою.<br>
+        <code>CATALOG_VERSION_MISMATCH</code> — підтверджений аліас указує на позицію, якої немає у встановленому каталозі; аліас несе версію, на момент якої його підтвердили. Не аргумент: версію каталогу туліс не приймає.<br>
         <code>PERSIST_WITHOUT_DATE</code> — <code>persist=true</code> без <code>ledger_date</code>.<br>
         <code>LEDGER_WRITE_FAILED</code> — БД недоступна на запис.<br>
         Порушення схеми (<code>fraction &gt; 1</code>, 41-й запис) відсікаються валідатором до логіки.<br>
@@ -667,7 +667,7 @@ catalog_version, reference_dates{}</code></pre></div>
       <div class="crow"><dt>Side effects</dt><dd>
         <strong>1.</strong> При непорожньому <code>confirmations</code> — вставка рядків аліасів у <code>ledger.sqlite</code>, таблиця <code>aliases</code>. Незворотно в межах прогону, скидається <code>make reset-state</code>.<br>
         <strong>2.</strong> При <code>persist=true</code> — вставка/оновлення рядків денного ledger.<br>
-        <strong>3.</strong> Мережа: <code>GET</code> на Open Food Facts <em>лише</em> якщо <code>off_live</code> у <code>sources</code> <em>і</em> промах дискового кешу. У офлайн-режимі мережі немає взагалі.
+        <strong>3.</strong> Мережі <strong>немає</strong>. Клієнта Open Food Facts у цій збірці не існує (T29), тому <code>off_live</code> лишається оголошеним джерелом, яке деградує з <code>SOURCE_UNAVAILABLE</code>, а не тягнеться до сокета. Тобто побічних ефектів у цього туліса два, а не три — і на запитання «назви side effect» це чесніша відповідь, ніж третій, якого не показати.
       </dd></div>
       <div class="crow"><dt>Example</dt><dd>
         <div class="codewrap"><pre><code>→ { "entries": [
@@ -681,14 +681,16 @@ catalog_version, reference_dates{}</code></pre></div>
        "name":"Парові рибні котлетки зі спагеті",
        "source":"office_catalog",
        "provenance":"estimated_from_components",
-       "grams":165,"fraction_applied":0.5,
-       "macros":{"kcal":255,"protein_g":14,"fat_g":6,
-                 "carb_g":24,"fiber_g":2},
-       "confidence":0.93,
+       "grams":110.5,"fraction_applied":0.5,
+       "macros":{"kcal":202.0,"protein_g":15.0,"fat_g":3.5,
+                 "carb_g":27.3,"fiber_g":1.5},
+       "micro_coverage":0.729,
+       "confidence":0.99,
        "components_used":[
-         {"usda_fdc_id":175176,"grams":60},
-         {"usda_fdc_id":168928,"grams":90},
-         {"usda_fdc_id":173410,"grams":4}]}],
+         {"usda_fdc_id":173725,"grams":60.0},
+         {"usda_fdc_id":169736,"grams":35.0},
+         {"usda_fdc_id":173410,"grams":3.0},
+         {"usda_fdc_id":170393,"grams":12.5}]}],
     "unresolved":[
       {"index":1,"raw_text":"авокадо 1",
        "reason":"PORTION_UNKNOWN",
@@ -699,11 +701,14 @@ catalog_version, reference_dates{}</code></pre></div>
     "warnings":[
       {"code":"CLAIMED_VS_COMPUTED_DELTA","entry_index":0,
        "severity":"medium",
-       "detail":"каталог заявляє 420 ккал на порцію, зі складу 510 (+21%)"}],
-    "coverage":0.5, "degraded":false, "errors":[],
+       "detail":"каталог заявляє 334 ккал на порцію, зі складу
+                 404 (+21%); повернуті макро — обчислені"}],
+    "coverage":0.475, "degraded":true,
+    "errors":[{"source":"office_catalog",
+               "code":"COMPONENT_MISSING","retryable":false}],
     "persisted":false, "catalog_version":"2026-08-24" }</code></pre></div>
         <p class="cap"><strong>Чому тут <code>PORTION_UNKNOWN</code>, а не <code>AMBIGUOUS_MULTI_MATCH</code>.</strong> Продукт розпізнаний однозначно — у підмножині рівно одне авокадо. Невідоме інше: скільки важить «1». USDA дає для авокадо порції в чашках (cubes, pureed, sliced), але не «шт», а <code>portion_table</code> не вгадує — бо cup у USDA-вимірах гуляє від 28 до 339 г залежно від продукту. Тому це промах <em>одиниці</em>, а не неоднозначність <em>продукту</em>, і він лишається властивістю одного рядка: решта записів дня розв'язується нормально. Кандидат усе одно повертається, щоб підтвердження закрило питання за один крок.</p>
-        <p class="cap"><strong>Кожне число цього прикладу відтворюється з комітнутих даних, і це закріплено тестом.</strong> <code>office:0142</code> у <code>data/office_catalog.json</code> складається з 120 г мінтая + 70 г макаронів + 6 г масла + 25 г моркви = <code>serving_g: 221</code>; при <code>fraction: 0.5</code> це 110.5 г і саме ті чотири <code>usda_fdc_id</code> з <code>data/usda_sr_legacy/subset.json</code>. Макро складені з тих самих рядків USDA: 404 ккал на повну порцію, 202 на половину. Заявлені кейтерером 334 ккал розходяться зі складом на +21%, бо рядок меню не враховує масло — і це єдиний вхід перевірки <code>CLAIMED_VS_COMPUTED_DELTA</code>. Прогнати: <code>uv run python data/validate_catalog.py</code>.</p>
+        <p class="cap"><strong>Кожне число цього прикладу відтворюється з комітнутих даних, і це закріплено тестом.</strong> <code>office:0142</code> у <code>data/office_catalog.json</code> складається з 120 г мінтая + 70 г макаронів + 6 г масла + 25 г моркви = <code>serving_g: 221</code>; при <code>fraction: 0.5</code> це 110.5 г і саме ті чотири <code>usda_fdc_id</code> з <code>data/usda_sr_legacy/subset.json</code>. Макро складені з тих самих рядків USDA: 404 ккал на повну порцію, 202 на половину. Блок вище знятий із живого виклику, а не набраний. Заявлені кейтерером 334 ккал розходяться зі складом на +21%, бо рядок меню не враховує масло — і це єдиний вхід перевірки <code>CLAIMED_VS_COMPUTED_DELTA</code>. Прогнати: <code>uv run python data/validate_catalog.py</code>.</p>
       </dd></div>
     </dl>
   </div>
@@ -784,7 +789,7 @@ policy_effective  echo всіх полів після дефолтів</code></p
         <p class="cap">Блок <code>bmr_basis</code> і <code>cycle_hours</code> існують рівно для того, щоб <code>bmr_kcal</code> був виводним із виходу. Без них питання «звідки 1702, якщо Mifflin для цього профілю дає 1751» не має відповіді в даних: прорейт тривалістю циклу й інша вага дають те саме число, і відрізнити їх неможливо.</p>
       </dd></div>
       <div class="crow"><dt>Error conditions</dt><dd>
-        <code>PROFILE_INCOMPLETE</code> — бракує поля профілю; без нього TDEE не рахується, і tool <strong>відмовляється</strong>, а не підставляє середнє. Це і є демо-фейл «немає <code>profile.md</code>».<br>
+        <code>PROFILE_INCOMPLETE</code> — назва з контракту для «бракує поля профілю». <strong>На екрані буде інше:</strong> усі п'ять полів обов'язкові, тому вхідна схема відмовляє першою (<code>profile.height_cm  Field required</code>), і агент показує це як <code>NUTRILOG_TOOL_REFUSED</code>, код виходу 21. Той самий клас і той самий код виходу, а відмова на межі краща за перевірку, яку туліс дублював би після схеми. Отже: бракує поля профілю; без нього TDEE не рахується, і tool <strong>відмовляється</strong>, а не підставляє середнє. Це і є демо-фейл «немає <code>profile.md</code>».<br>
         <code>WHOOP_DAY_MISSING</code> — для ключа дня немає циклу; <code>retryable: false</code>. Агент може перепитати з <code>expenditure_model: mifflin_only</code>.<br>
         <code>WHOOP_UNIT_UNRECOGNISED</code> — заголовок <code>Energy burned</code> не збігся з жодним відомим варіантом. Падає гучно, бо тихий дефолт у ккал завищив би все в 4.184×.<br>
         <code>WHOOP_CYCLE_AMBIGUOUS</code> — два повні цикли на одну дату й <code>policy.strict_cycles=true</code>. При дефолтному <code>false</code> той самий стан даних <strong>не</strong> помилка: беремо найдовший цикл і піднімаємо флаг <code>TWO_CYCLES_FOR_DATE</code>. Один стан — одна реакція на кожне значення параметра, і обидві задокументовані.<br>
@@ -836,7 +841,7 @@ policy_effective  echo всіх полів після дефолтів</code></p
           <strong>residual</strong> — (0.45 − 0.48) кг/тиж × <code>energy_density_kcal_per_kg: 7700</code> ÷ 7 = <strong>−33</strong> ккал/добу (рахується з опублікованих, уже округлених трендів, щоб вихід замикався сам на себе);
           <strong>білковий поріг</strong> — <code>protein_floor_g_per_kg: 1.8</code> × 78 = 140 г проти спожитих 92 г = 1.18 г/кг → <code>PROTEIN_FLOOR_BREACH</code>.
           Коефіцієнт енергоємності тканини — фізіологічна конверсія, не політика, але він піднятий у схему з тієї ж причини, з якої й решта: інакше на питання «звідки 154» відповіді в даних немає.</p>
-        <p class="cap"><strong>Що тут представницьке, а що з демо-дня.</strong> <code>intake</code> у прикладі — представницький вхід, а не тотал брудного дня: він вибраний так, щоб на одному виклику було видно і <code>PROTEIN_FLOOR_BREACH</code>, і <code>UNDERLOG_SUSPECTED</code> (1410 нижче за 1703 × 0.9). Сам демо-день <code>2026-08-23</code> після розв'язання дає 1670 ккал і 85.1 г білка — тобто той самий <code>PROTEIN_FLOOR_BREACH</code> (1.09 г/кг), але вже без недологу, і залишок 260 ккал замість 520. Обидва числа тут навмисно: інакше той, хто трасує 1410 до журналу, не знайшов би його.</p>
+        <p class="cap"><strong>Що тут представницьке, а що з демо-дня.</strong> <code>intake</code> у прикладі — представницький вхід, а не тотал брудного дня: він вибраний так, щоб на одному виклику було видно і <code>PROTEIN_FLOOR_BREACH</code>, і <code>UNDERLOG_SUSPECTED</code> (1410 нижче за 1703 × 0.9). Сам демо-день <code>2026-08-23</code> після розв'язання дає 1552 ккал і 69.4 г білка — тобто той самий <code>PROTEIN_FLOOR_BREACH</code> (0.89 г/кг), і залишок 378 ккал замість 520. Обидва числа тут навмисно: інакше той, хто трасує 1410 до журналу, не знайшов би його.</p>
         <p class="cap">Цикл цього дня лежить у <code>data/whoop/synthetic_physiological_cycles.csv</code>: <code>Cycle start 2026-08-22 23:05</code> → <code>Cycle end 2026-08-23 22:25</code>, <code>Wake onset 2026-08-23 07:14</code>, <code>Recovery score % 38</code>, <code>Energy burned (cal) 2180</code>. Тобто ключ дня, тривалість циклу, гілка низького recovery і тотал витрат — усе з файлу, а не з тексту. Генератор seeded, тому повторний прогін дає байт-ідентичні CSV.</p>
       </dd></div>
     </dl>
@@ -1132,7 +1137,7 @@ nutrilog-mcp/
 │   │   ├── usda.py  whoop.py  catalog.py  dri.py
 │   └── ledger.py                  SQLite: aliases, day_entries
 ├── agent/
-│   ├── __main__.py                run · --doctor/--list-tools · --profile-note · --assume-no
+│   ├── __main__.py                run · --doctor/--list-tools · --profile-note · --confirm
 │   ├── connections.py             клієнти обох конекцій; negotiate_auto, не initialize
 │   ├── doctor.py                  діагностика: конекції + провайдер інференсу
 │   ├── failures.py                таксономія фейлів + коди виходу, одна на весь проєкт
@@ -1249,7 +1254,7 @@ nutrilog-mcp/
         <tr><td>Part A — конекція налаштована, tool знайдений і викликаний</td><td><span class="pill ok">так</span></td><td>Плагін «Local REST API with MCP» v5.1.0, <code>/mcp/</code>, Streamable HTTP</td></tr>
         <tr><td>Available technologies — фреймворк агента й шлях інференсу задокументовані</td><td><span class="pill ok">так</span></td><td>LangGraph + MCP Python SDK як клієнт обох конекцій, інференс через OpenRouter; рішення й три причини — <code>CLAUDE.md</code> §Стек, змінні — <code>.env.example</code>, prereqs — README. Доти агентна половина архітектури не була описана ніде, при 25 балах критерію 1 за ясність меж</td></tr>
         <tr><td>Part A — результат впливає на подальші кроки</td><td><span class="pill ok">так</span></td><td>Усе далі оперує текстом, який може дати лише Obsidian; політика дефіциту теж звідти</td></tr>
-        <tr><td>Part A — контракт tool'а розібраний</td><td><span class="pill warn">артефакт</span></td><td><code>docs/obsidian_contract.md</code>: сирий <code>list_tools</code>, один read + write tool, спостережені помилки, side effect = <strong>повна заміна нотатки</strong></td></tr>
+        <tr><td>Part A — контракт tool'а розібраний</td><td><span class="pill warn">артефакт</span></td><td><code>docs/obsidian_contract.md</code>: сирий <code>list_tools</code>, один read + write tool, спостережені помилки, side effect = <strong>скоупнутий <code>vault_patch</code></strong> під один заголовок, шлях якого виведений із <code>vault_get_document_map</code>, з умовою <code>ifMatch</code> на версію</td></tr>
         <tr><td>Part A — реальний фейл готового сервера</td><td><span class="pill warn">спроєктовано</span></td><td>Зіпсований <code>OBSIDIAN_API_KEY</code> → 401 → агент <strong>перериває</strong>, не пише частковий вердикт. Був блокер §1</td></tr>
         <tr><td>Part B — окремий процес, стартує незалежно</td><td><span class="pill ok">так</span></td><td><code>uvicorn :8931</code> в окремому терміналі; stdio відкинуто саме тому, що там клієнт породжує сервер сам</td></tr>
         <tr><td>Part B — ≥3 змістовні туліси</td><td><span class="pill ok">4 / 3</span></td><td>Незалежний ворожий аудит: 4/4 виживають, 3 не-retrieval при вимозі 2</td></tr>
@@ -1260,10 +1265,10 @@ nutrilog-mcp/
         <tr><td>Part C — 8 рядків на кожен tool</td><td><span class="pill warn">пишеться</span></td><td>§5 — повний текст; машиночитні рядки генеруються, прозові руками</td></tr>
         <tr><td>Part D — жодних секретів</td><td><span class="pill ok">так</span></td><td>Інтерполяція в MCP-конфізі, <code>**/.obsidian/</code> і <code>certs/</code> в gitignore (плагін тримає ключ саме там), grep історії, ротація після захисту — усе під <strong>T47</strong>. Доти вимога зі списку дискваліфікаторів мала статус «так» і жодного виконавця</td></tr>
         <tr><td>Part D — ліміти API</td><td><span class="pill warn">спроєктовано</span></td><td>Лімітер під 15/10 req/min, User-Agent, backoff, кеш. Раніше не було <em>взагалі</em> — вимога названа рубрикою прямо</td></tr>
-        <tr><td>Part D — фікстури зберігають шлях парсингу</td><td><span class="pill ok">так</span></td><td>Шов на HTTP-транспорті + <code>test_parity.py</code></td></tr>
+        <tr><td>Part D — фікстури зберігають шлях парсингу</td><td><span class="pill warn">не застосовується</span></td><td>Фікстур немає, і вони не потрібні: умови вимагають їх від сервера, який <em>звертається до мережевого API під час роботи</em>, а цей не звертається жодного разу. Відтворюваність закриває інше — усі похідні датасети закомічені (97 відслідковуваних файлів), тому демо не робить жодного мережевого запиту, крім двох локальних MCP-конекцій</td></tr>
         <tr><td>Part D — репо відтворює демо</td><td><span class="pill warn">артефакт</span></td><td>README + <code>demo-vault/</code> + похідні датасети + lockfile; перевірка клоном у чистий каталог</td></tr>
         <tr><td>Демо-вимога — vault без чутливих даних</td><td><span class="pill ok">так</span></td><td>Синтетична персона, синтетичний Whoop-генератор. Був блокер, і найсерйозніший</td></tr>
-        <tr><td>Не «hard-coded demo answers»</td><td><span class="pill ok">так</span></td><td>Макро завжди з складу; <code>macros_claimed</code> лише для розбіжності; аліаси комітяться порожні; <code>test_no_demo_branches.py</code></td></tr>
+        <tr><td>Не «hard-coded demo answers»</td><td><span class="pill ok">так</span></td><td>Кожен запис несе непорожній <code>components_used[]</code>, і макро складені з нього — закріплено на <strong>кожному рядку всіх трьох демо-днів</strong> (<code>tests/test_tool_behaviour.py</code>); <code>macros_claimed</code> — вхід рівно однієї перевірки; аліаси комітяться порожні, і наповнення видно в кадрі через <code>--confirm</code></td></tr>
         <tr><td>Не зарезервована тема</td><td><span class="pill ok">так</span></td><td>Нічого не виконує, не володіє змінною, референси фіксовані, вердикт перезаписується. Запобіжник: без міжденного порівняння інтервенцій</td></tr>
         <tr><td>Правило мінімальної умови</td><td><span class="pill ok">не спрацьовує</span></td><td>За умови, що Obsidian викликається <strong>через MCP</strong>, а не як прямий REST</td></tr>
       </tbody>
@@ -1275,7 +1280,7 @@ nutrilog-mcp/
 <section id="s10">
   <div class="shead"><div class="snum">§ 10</div><h2>Чекліст захисту</h2></div>
   <div class="prose">
-    <p>Скоуп на столі — чотири туліси, шість кодів порушень, п'ять систем одиниць, сім датасетів, флоу з двома циклами, три демо-дні, live і offline, плюс фейл — <strong>не вміщується в 10–15 хвилин</strong>. Сам LLM-цикл з'їдає 2–4 хвилини на прогін. Тому: один повний прогін на брудному дні, один контракт розібраний глибоко, інтерактивне питання <em>з живого шляху зняте</em> (описується словами й показується кодом, або через <code>--assume-no</code>) — блокувати агента на людському вводі в кадрі повільно, а головне воно може й не спрацювати.</p>
+    <p>Скоуп на столі — чотири туліси, шість кодів порушень, п'ять систем одиниць, сім датасетів, флоу з двома циклами, три демо-дні, live і offline, плюс фейл — <strong>не вміщується в 10–15 хвилин</strong>. Сам LLM-цикл з'їдає 2–4 хвилини на прогін. Тому: один повний прогін на брудному дні, один контракт розібраний глибоко, інтерактивне питання <em>з живого шляху зняте</em> (описується словами й показується кодом; гілку «не підтверджувати» дає сама стаб-модель, яка відмовляється розривати нічию між кандидатами) — блокувати агента на людському вводі в кадрі повільно, а головне воно може й не спрацювати.</p>
   </div>
 
   <div class="callout ok">
@@ -1296,15 +1301,15 @@ nutrilog-mcp/
   <ul class="check">
     <li><span class="box"></span><div><span class="t">крок 0 · до запису</span><code>make reset-state</code> — аліаси, ledger, три нотатки з pristine-копії. Панель налаштувань плагіна поза камерою.</div></li>
     <li><span class="box"></span><div><span class="t">0:00–2:00 · старт і архітектура — пункти демо 1, 2, 7</span>Термінал 1: <code>uvicorn</code> піднімає власний сервер, показати, що він <em>уже слухає</em>. Термінал 2: <code>agent --doctor</code> (він же <code>--list-tools</code> — обидві назви приймаються, бо в §07 і тут раніше стояли різні) друкує обидві конекції, транспорт, ендпоінт, <strong>узгоджену ревізію на кожну окремо</strong>, статус, і по імені кожного туліса з однорядковим описом та позначкою, чи оголошений <code>outputSchema</code>. Третім блоком — провайдер інференсу. <strong>Один скріншот закриває три обов'язкові пункти.</strong> Схема меж на 20 секунд.</div></li>
-    <li><span class="box"></span><div><span class="t">2:00–4:30 · готовий сервер у флоу — пункти 3, 4, 5</span>Прогін читає daily note й <code>profile.md</code>. Простежити <strong>одне значення</strong>: <code>weight_kg: 78</code> з <code>profile.md</code> → аргумент <code>profile.weight_kg</code> → білковий поріг 1.8 × 78 = 140 г → <code>PROTEIN_FLOOR_BREACH</code> → рядок у вердикті. Сорок п'ять секунд, відрепетировано дослівно. Далі контракт Obsidian-туліса: назва, дослівний опис, аргументи, повернення, помилки, і side effect — <em>повна заміна нотатки</em> з запобіжником.</div></li>
-    <li><span class="box"></span><div><span class="t">4:30–8:30 · власний сервер end-to-end — пункти 6, 8</span>Повний прогін брудного дня. Показати <code>--verbose</code> із сирими MCP-викликами. Глибоко розібрати <strong>один</strong> контракт: <code>check_supplement_stack</code>, і в ньому одне дизайн-рішення — <code>ul_scope</code> плюс <code>scope_blocked</code>: чому порівняння повнораціонного магнію з лімітом 350 мг флагувало б здоровий раціон, і чому tool радше відмовляється оцінити правило, ніж порівнює неспівставні тотали.</div></li>
-    <li><span class="box"></span><div><span class="t">8:30–10:30 · фейл і фікстури — пункт 9</span><strong>Зіпсований <code>OBSIDIAN_API_KEY</code></strong> — одна клавіша, детермінований 401, не залежить від того, як швидко закриється Obsidian. Показати типізовану помилку в терміналі, <em>відсутність</em> часткового вердикту в нотатці, і відмінний код виходу. Наголос: «vault недосяжний» і «сьогодні нічого не залоговано» — це два різні результати, і в цьому весь сенс. Потім один живий OFF-лукап і той самий у replay — ідентичний парсинг.</div></li>
+    <li><span class="box"></span><div><span class="t">2:00–4:30 · готовий сервер у флоу — пункти 3, 4, 5</span>Прогін читає daily note й <code>profile.md</code>. Простежити <strong>одне значення</strong>: <code>protein_floor_g_per_kg: 1.8</code> з таблиці політики в <code>profile.md</code> → аргумент <code>policy.protein_floor_g_per_kg</code> → поріг 1.8 × 78 = 140 г проти 69.4 г розв'язаних (0.89 г/кг) → <code>PROTEIN_FLOOR_BREACH</code> → рядок у вердикті. Сорок п'ять секунд, відрепетировано дослівно. Далі контракт Obsidian-туліса: назва, дослівний опис, аргументи, повернення, помилки, і side effect — <em>скоупнутий <code>vault_patch</code></em> під один заголовок, з <code>ifMatch</code>.</div></li>
+    <li><span class="box"></span><div><span class="t">4:30–8:30 · власний сервер end-to-end — пункти 6, 8</span>Повний прогін брудного дня. Показати <code>--verbose</code>: спершу <code>unresolved</code> цілком із кандидатами й оцінками, далі сирий вихід кожного етапу по 4000 символів із явною позначкою обрізання. Сирі пари JSON-RPC — окремо, у <code>docs/obsidian_raw_call_*.json</code>. Глибоко розібрати <strong>один</strong> контракт: <code>check_supplement_stack</code>, і в ньому одне дизайн-рішення — <code>ul_scope</code> плюс <code>scope_blocked</code>: чому порівняння повнораціонного магнію з лімітом 350 мг флагувало б здоровий раціон, і чому tool радше відмовляється оцінити правило, ніж порівнює неспівставні тотали.</div></li>
+    <li><span class="box"></span><div><span class="t">8:30–10:30 · фейл і фікстури — пункт 9</span><strong>Зіпсований <code>OBSIDIAN_API_KEY</code></strong> — одна клавіша, детермінований 401, не залежить від того, як швидко закриється Obsidian. Показати типізовану помилку в терміналі, <em>відсутність</em> часткового вердикту в нотатці, і відмінний код виходу. Наголос: «vault недосяжний» і «сьогодні нічого не залоговано» — це два різні результати, і в цьому весь сенс. Живого мережевого лукапу в демо немає: клієнта OFF не існує, усі датасети закомічені — і саме це, а не фікстури, закриває відтворюваність.</div></li>
     <li><span class="box"></span><div><span class="t">10:30–14:00 · питання і варіації</span><strong>Валідна зміна:</strong> <code>recovery_threshold_pct: 45 → 30</code> в <code>profile.md</code> — і дефіцит стає 500, і кожне число далі змінюється. <strong>Невалідний вхід:</strong> <code>fraction: 1.5</code> — відсічений схемою до логіки, поруч із порожнім успіхом (<code>no_reference: ["epa_dha"]</code>). <strong>Side effect:</strong> живе навчання аліаса — unresolved із кандидатами → підтвердження → повторний прогін → confidence 1.0.</div></li>
   </ul>
 
   <h3>Питання, на які треба мати відрепетирувану відповідь</h3>
   <ul class="bare">
-    <li><em>Звідки взялось це число?</em> → <code>reference_id</code> + дослівна зноска + рік звіту. П'ять різних звітів NASEM 1997–2011, і кожен рядок таблиці це знає.</li>
+    <li><em>Звідки взялось це число?</em> → <code>reference_id</code> + рік і назва звіту в <code>detail</code>. <strong>Сім</strong> різних звітів NASEM/IOM, 1997–2019, і кожен рядок таблиці знає свій. Дослівна зноска є там, де вона є у джерелі — 247 рядків із 792; решта несе явний маркер відсутності, а не вигадану цитату.</li>
     <li><em>Які UL стосуються лише добавок?</em> → магній (pharmacological agent only), фолієва кислота, ніацин, синтетичний вітамін E. Решта — сумарне споживання.</li>
     <li><em>Чому не окремий валідатор п'ятим тулісом?</em> → критерій 4 — тест <em>між</em> тулісами; окремий валідатор не мав би власних входів, крім виходу першого.</li>
     <li><em>Чому не stdio?</em> → там клієнт породжує сервер дочірнім процесом, і вимогу «стартує незалежно» не показати.</li>
