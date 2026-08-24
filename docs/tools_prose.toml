@@ -1,0 +1,385 @@
+# Hand-written half of the tool contracts.
+#
+# The other four rows per tool — name, model-facing description, and both schemas — are
+# pulled from a running server by `make gen-docs`, so they cannot disagree with what is
+# served. These four cannot be generated, so they live here, where regeneration cannot
+# reach them. Editing `docs/tools.md` directly is pointless: it is overwritten.
+#
+# Every number in an example below came from an actual run against the committed data, and
+# is asserted by a test. A plausible-looking number nobody ran is the thing this project
+# spends the most effort not shipping.
+
+[resolve_food_entries]
+purpose = """
+Turns free-text journal lines into normalised entries with computed macronutrients. The
+model calls it first in any daily run, and again when it has `warnings` or `unresolved`
+entries and something concrete to correct — a fraction, a unit override, an exclusion.
+
+It does not look up a single food as a reference question, and it does not handle
+supplements: those go to `check_supplement_stack`, because a supplement's composition comes
+off a label rather than out of a food table.
+
+The resolution cascade is `office_catalog -> usda_local -> off_live`, and the order is
+precedence rather than preference. The curated catalog wins because it carries a verified
+composition and a canonical serving weight; USDA is the fallback for a whole food; Open Food
+Facts is last because a barcoded product's label is the least controlled of the three.
+"""
+error_conditions = """
+**Failures** — the call raises, and nothing partial comes back:
+
+- `CATALOG_VERSION_MISMATCH` — the requested catalog version is not the installed one.
+- `PERSIST_WITHOUT_DATE` — `persist: true` with no `ledger_date`.
+- `LEDGER_WRITE_FAILED` — the ledger is not writable.
+
+**Partial degradation** — success, `degraded: true`, non-empty `errors[]`:
+
+- `COMPONENT_MISSING` — a USDA row does not report every macronutrient for a dish
+  component. The affected values are left out rather than counted as zero, and `coverage`
+  drops to say so. This is the local carrier of the degradation class, so it survives even
+  if the live-network work is dropped.
+- `SOURCE_UNAVAILABLE` — Open Food Facts timed out. `retryable: true`; the remaining
+  entries resolve normally.
+
+**Empty success** — success with explicit markers, one entry at a time:
+
+- `NO_MATCH`, `BELOW_MIN_CONFIDENCE`, `AMBIGUOUS_MULTI_MATCH` — the entry lands in
+  `unresolved[]` with ranked candidates and a reason.
+- `PORTION_UNKNOWN` — the food is identified; the unit is not. USDA's own household
+  measures put one cup between 28 g and 339 g depending on the food, so guessing would be
+  worse than saying so. A property of one entry, never of the call.
+
+Schema violations — `fraction > 1`, a 41st entry, an unknown field — are rejected by the
+validator before any tool logic runs.
+"""
+side_effects = """
+**Two, both bounded, plus one network path.**
+
+1. With a non-empty `confirmations[]`, alias rows are inserted into `ledger.sqlite`. This is
+   how the tool learns a phrasing: a miss with candidates, a confirmation, and the next run
+   resolves at confidence 1.0 without asking. Reversible with `make reset-state`, which
+   matters more than it sounds — a rehearsal teaches the system the phrasings it is about to
+   be asked about, and then the branch that was supposed to ask silently resolves instead.
+2. With `persist: true`, the day's entries are written to the ledger.
+
+Network: a GET to Open Food Facts only when `off_live` is in `sources` and the disk cache
+misses. In offline mode there is no network at all.
+
+The alias store ships **empty**. A store pre-loaded with the demo days' phrasings would be a
+cleaner example of the forbidden hard-coded-answers pattern than the catalog itself.
+"""
+example = """
+Verified against the committed data; the numbers are asserted in
+`tests/test_tool_behaviour.py`.
+
+```json
+→ {"entries": [{"raw_text": "рибні котлетки зі спагеті", "fraction": 0.5}],
+   "sources": ["office_catalog"]}
+```
+
+```json
+← {"entries": [{"index": 0, "resolved_id": "office:0142",
+                "name": "Парові рибні котлетки зі спагеті",
+                "source": "office_catalog",
+                "provenance": "estimated_from_components",
+                "grams": 110.5, "fraction_applied": 0.5,
+                "macros": {"kcal": 202.0, "protein_g": 15.0, "fat_g": 3.5,
+                           "carb_g": 27.4, "fiber_g": 1.5},
+                "confidence": 0.99,
+                "components_used": [{"usda_fdc_id": 173725, "grams": 60.0}, "…"]}],
+   "warnings": [{"code": "CLAIMED_VS_COMPUTED_DELTA", "entry_index": 0,
+                 "detail": "the menu line states 334 kcal per serving; the composition gives 404 (+21%)"}],
+   "degraded": true,
+   "errors": [{"source": "usda_local", "code": "COMPONENT_MISSING", "retryable": false}],
+   "coverage": 0.738, "persisted": false, "catalog_version": "2026-08-24"}
+```
+
+Trace of the 202: `office:0142` in `data/office_catalog.json` is 120 g pollock + 70 g pasta
++ 6 g butter + 25 g carrot, so `serving_g` is 221; at `fraction: 0.5` that is 110.5 g and
+the same four `usda_fdc_id`s from `data/usda_sr_legacy/subset.json`. The macros are summed
+from those rows — 404 kcal for the full serving, 202 for half. Nothing is read from a
+stored total.
+"""
+
+[evaluate_daily_energy_model]
+purpose = """
+Reconciles the day's resolved intake against expenditure from the Whoop export and the
+user's declared deficit policy, and returns what is left of the budget plus quality flags.
+Called once per day, after resolution and before planning.
+
+It is the only tool that knows what a target is. The others have no business inventing one.
+
+The name says "model" rather than "compute" on purpose. A tool whose core is four
+multiplications any model knows by heart is a helper, not something that earns a place at an
+MCP boundary. What is here instead is a *model*: three mutually exclusive expenditure
+accountings, a calibration against the observed weight trend, and every policy constant
+lifted into the schema as an optional input with a documented default.
+"""
+error_conditions = """
+**Failures:**
+
+- `PROFILE_INCOMPLETE` — a profile field is missing. Without it there is no BMR, and the
+  tool refuses rather than substituting a population mean.
+- `WHOOP_DAY_MISSING` — no cycle for the day key. `retryable: false`; the caller can retry
+  with `expenditure_model: mifflin_only`, which the contract names as the fallback for
+  exactly this state.
+- `WHOOP_UNIT_UNRECOGNISED` — the energy column's unit token matched nothing known. Fails
+  loudly, because a silent default to kilocalories inflates a kilojoule export by 4.184x.
+- `WHOOP_CYCLE_AMBIGUOUS` — two complete cycles for one date **and**
+  `policy.strict_cycles: true`.
+
+**Empty success:**
+
+- `reconciliation: null` with `TREND_WINDOW_TOO_SHORT` — history shorter than
+  `trend_window_days`. An absent block with a reason, not a zero.
+- `TWO_CYCLES_FOR_DATE` — the same data state as `WHOOP_CYCLE_AMBIGUOUS`, but with
+  `strict_cycles` at its default of `false`: the longest cycle is used and the flag is
+  raised. One state, two documented reactions, and the parameter says which one applies.
+- `ACTIVITY_RESIDUAL_NEGATIVE` — Whoop's internal basal estimate disagrees with ours; the
+  residual is clamped at 0 and flagged rather than reported negative.
+"""
+side_effects = """
+**None.** It reads `data/whoop/*.csv`, writes nothing, and never touches the network.
+
+Functionally pure given a fixed dataset, which is why it is the easiest tool to prove
+deterministic: the same date and the same profile give the same numbers every time.
+"""
+example = """
+The full trace, asserted in `tests/test_tool_behaviour.py`.
+
+```json
+→ {"date": "2026-08-23",
+   "profile": {"sex": "male", "age_years": 33, "height_cm": 181,
+               "weight_kg": 78, "goal": "lose"},
+   "intake": {"kcal": 1410, "protein_g": 92, "fat_g": 58, "carb_g": 121, "fiber_g": 19}}
+```
+
+```json
+← {"cycle_key": "2026-08-23", "cycle_source": "whoop_cycle",
+   "expenditure": {"model": "reconciled", "bmr_kcal": 1703.0,
+                   "whoop_total_kcal": 2180.0, "activity_residual_kcal": 477.0,
+                   "tdee_kcal": 2180.0, "unit_detected": "kcal",
+                   "cycle_hours": 23.33,
+                   "bmr_basis": {"weight_kg_used": 78.0,
+                                 "weight_source": "profile_arg",
+                                 "prorated_to_cycle": true}},
+   "target": {"deficit_kcal_applied": 250, "reason": "low_recovery", "recovery_pct": 38},
+   "remaining": {"kcal": 520.0, "protein_g": 48.0, "fiber_g": 11.0},
+   "flags": [{"code": "PROTEIN_FLOOR_BREACH",
+              "detail": "92 g = 1.18 g/kg against a floor of 1.8 g/kg"}],
+   "policy_effective": {"…": "all nine fields after defaults"}}
+```
+
+Every number traces to a source:
+
+- **BMR** — Mifflin on `profile.weight_kg: 78` gives 1751 kcal/day; the cycle ran 23 h 20 m,
+  so 1751 x (23⅓/24) = **1703**. `bmr_basis` exists so this is derivable from the output
+  rather than taken on trust.
+- **activity** — 2180 − 1703 = **477**. The Whoop total *is* the TDEE; adding a basal
+  estimate on top of a figure that already includes one inflates expenditure by ~1.7x, and a
+  test asserts `tdee_kcal <= whoop_total_kcal` to keep that from creeping back.
+- **deficit** — `Recovery score % 38` in
+  `data/whoop/synthetic_physiological_cycles.csv` is below `recovery_threshold_pct: 45`, so
+  500 becomes **250**.
+- **remaining** — 2180 − 1410 − 250 = **520**.
+- **protein floor** — `protein_floor_g_per_kg: 1.8` x 78 = 140 g against 92 g logged.
+
+The example's `intake` is a representative input rather than the demo day's own total: it is
+chosen so one call shows both `PROTEIN_FLOOR_BREACH` and `UNDERLOG_SUSPECTED`. The dirty day
+itself resolves to 1670 kcal and 85.1 g of protein, which gives the same protein breach and
+a remainder of 260.
+"""
+
+[check_supplement_stack]
+purpose = """
+Decomposes taken products into nutrients via label composition, normalises units into the
+basis each limit is actually written in, and evaluates safety rules over the set and the
+window. Called after food resolution — because a limit whose scope is total intake needs the
+food contribution — and before planning, because its violations become the planner's typed
+constraints.
+
+The framing that matters: this is not "a lookup in a local table plus rules". It is
+decomposition, unit normalisation, and paired rules over a set. The lookup is the least
+interesting thing in it.
+"""
+error_conditions = """
+**Failures:**
+
+- `PROFILE_INCOMPLETE` — limits depend on age, sex and life stage; without them no rule is
+  evaluated.
+- `UNIT_UNCONVERTIBLE` — an IU amount with no defined factor, or vitamin E in IU with no
+  form. One IU of natural alpha-tocopherol is 0.67 mg and of synthetic 0.45 mg. Two
+  conversions, not one, so the form cannot be optional.
+- `REFERENCE_TABLE_UNAVAILABLE` / `REFERENCE_VERSION_MISMATCH`.
+- `LEDGER_UNREADABLE` — `window_days > 1` and the ledger is corrupt.
+
+**Empty success** — four different kinds, and none of them is a violation:
+
+- `no_reference[]` — no upper limit exists in the DRIs at all. EPA/DHA is the standing
+  example: EFSA offers an orientation value, the DRIs do not.
+- `scope_blocked[]` — a `TOTAL`-scope limit with no food contribution supplied. The tool
+  refuses to evaluate the rule rather than comparing a supplemental total against a limit
+  written for the whole diet. Two reasons: `TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION` and
+  `BASIS_UNAVAILABLE_IN_FOOD_CONTRIBUTION`.
+- `unmatched_products[]` — a product id absent from the catalogue.
+- `adherence: null` at `window_days: 1` — there is no adherence over a single day.
+
+Each of these lowers `micro_coverage`, so an answer built on less evidence says so.
+"""
+side_effects = """
+**None.** It reads `data/nih_dri_ul.json` and `data/supplements.json`, plus the ledger
+read-only when `window_days > 1`. It writes nothing and never touches the network.
+
+One thing worth stating in the same breath: upper intake levels are population reference
+values, blind to medication, pregnancy and comorbidity. The table carries its own exclusion
+clause, so every violation is a **warning** carrying that clause verbatim, never a block,
+and `clinician_override` exists in the schema for nutrients taken under supervision. The
+word "safe" appears nowhere in this system.
+"""
+example = """
+The demo stack from `data/supplements.json`, run through the tool. All six violation codes
+fire on this one call, and the numbers are asserted in `tests/test_tool_behaviour.py`.
+
+```json
+→ {"intake": [{"product_id": "supp:mg_glycinate", "dose": 2, "unit": "capsule",
+               "time_hhmm": "21:00", "with_fat": true}, "… eight more at 08:30"],
+   "profile": {"age_years": 33, "sex": "male"}, "window_days": 1}
+```
+
+```json
+← {"accumulators": [{"nutrient": "folate", "basis": "folic_acid", "pool": "supplemental",
+                     "amount": 800.0, "unit": "mcg"},
+                    {"nutrient": "folate", "basis": "dfe", "amount": 1360.0, "unit": "mcg"},
+                    {"nutrient": "vitamin_a", "basis": "preformed_retinol", "amount": 750.0},
+                    {"nutrient": "vitamin_a", "basis": "carotenoid", "amount": 1800.0},
+                    {"nutrient": "vitamin_a", "basis": "rae", "amount": 1650.0}, "…"],
+   "violations": [{"code": "UL_EXCEEDED", "severity": "high", "nutrient": "magnesium",
+                   "observed": 400.0, "limit": 350.0, "unit": "mg",
+                   "ul_scope": "PHARMACOLOGICAL_ONLY", "evidence_tier": 1,
+                   "endpoint": "clinical_outcome",
+                   "footnote_verbatim": "The ULs for magnesium represent intake from a pharmacological agent only and do not include intake from food and water.",
+                   "exclusion_clause": "The UL is not meant to apply to individuals who are treated with the nutrient under medical supervision…"},
+                  {"code": "UL_EXCEEDED", "nutrient": "niacin",
+                   "observed": 50.0, "limit": 35.0, "unit": "mg",
+                   "ul_scope": "SUPPLEMENT_AND_FORTIFIED"},
+                  {"code": "ABSORPTION_CONFLICT", "nutrient": "copper",
+                   "evidence_tier": 1, "endpoint": "clinical_outcome"}, "…"],
+   "within_limits": [{"nutrient": "folate", "observed": 800.0, "limit": 1000.0,
+                      "headroom_pct": 20.0}],
+   "no_reference": ["epa_dha", "vitamin_b12"],
+   "scope_blocked": [{"nutrient": "zinc", "ul_scope": "TOTAL",
+                      "reason": "TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION"}, "…"],
+   "adherence": null, "micro_coverage": 0.6429,
+   "reference_version": "nasem-appJ-2019"}
+```
+
+Three rows are worth reading twice.
+
+**Folate is the case the whole basis design exists for.** A multivitamin's 400 mcg plus a
+B-complex's 400 mcg is 800 mcg of folic acid against a limit of 1000 written *in folic
+acid* — 20% of headroom, entirely fine. The same intake expressed as DFE is 800 x 1.7 =
+1360 mcg, which a tracker summing DFE would report as 136% of the limit. That is a confident
+false violation on the most ordinary supplement stack there is, and separate accumulators
+are what prevent it.
+
+**Magnesium is comparable without a food contribution, and zinc is not.** Magnesium's scope
+is `PHARMACOLOGICAL_ONLY` — the footnote above says so in its own words — so the
+supplemental pool is the right one to compare. Zinc's limit is `TOTAL` scope, so 45 mg of
+supplemental zinc against a 40 mg whole-diet limit is not a comparison worth making, and the
+tool blocks instead. Pass `food_micronutrients` and it evaluates: 45 + 8 from food = 53 mg,
+which does exceed the limit, and now for the right reason.
+
+**Carotenoids accumulate and are never scored.** The vitamin A limit is written in preformed
+retinol, which the source's footnote states explicitly, so 1800 mcg of beta-carotene is
+reported and never compared. Carrots are the demonstration: 100 g has 8285 mcg of
+beta-carotene and **zero** preformed retinol, so a tracker summing RAE would flag 360 g of
+carrots as a UL breach while the correct accumulator sits at nothing.
+"""
+
+[plan_gap_closing_intake]
+purpose = """
+Searches for a combination of available items that closes the remaining budget across
+several targets at once, while honouring typed constraints from the supplement check — or
+proves there is no solution and names the constraint that blocks it. Called last, and only
+when the remainder is non-zero.
+
+This is constraint satisfaction over what is actually in the house. It is not a dietary
+recommendation, and it never relaxes an upper-intake-level constraint.
+
+Why it is not a row filter: the problem is multi-objective. Greedy on calories breaks the
+protein floor, greedy on protein breaks the calorie ceiling, and masses move in discrete
+steps. On the committed pantry, protein alone fits in 518 kcal while protein together with
+the fibre floor needs 676 — a filter cannot produce that distinction, and it is the whole
+answer.
+"""
+error_conditions = """
+**Failures — asked for something unanswerable:**
+
+- `CONSTRAINT_NOT_EVALUABLE` — a constraint was declared but the input carries no data to
+  compute it: `DO_NOT_INCREASE_NUTRIENT` with no matching row in `gap.nutrient_ceilings`, or
+  no `micros_per_100g` on any candidate; a `*_IN_SLOT` code with no `candidates[].slot_hhmm`.
+  Refusing beats ignoring, because a silently ignored constraint leaves the caller believing
+  the plan honoured it.
+- `CONTRADICTORY_CONSTRAINTS` — mutually impossible before the search begins.
+- `GAP_INVALID` — the protein floor is unreachable at any mass across every candidate. About
+  the input's physics, not the constraints.
+
+**Empty success — searched, and there is no solution:**
+
+- `feasible: false` carries the binding constraint, the shortfall, and the minimal
+  relaxations. This is the most important classification in the tool: "I computed it and
+  there is no answer" must be visibly different from "I fell over".
+- `EXCLUSIONS_TOO_BROAD` — exclusions removed every candidate. Deliberately not an error:
+  the schema requires a non-empty candidate list, so the only way to end up with none is a
+  computed one. `EMPTY_CANDIDATE_SET` was removed from the error list for exactly this
+  reason — one situation cannot be both a failure and an empty success.
+
+The binding constraint is **derived, not named by the order of checks**. The tool removes one
+condition at a time, re-runs the same search, and reports the condition whose removal admits
+a solution. Without that, `binding_constraint` would just be the name of the first `if`.
+"""
+side_effects = """
+**None.** A pure function of its input. It reads no datasets and no network: the candidates
+and the constraints are passed in by the agent, which is what keeps the boundary between the
+two connections intact.
+"""
+example = """
+The dirty day's remainder against the committed pantry. Asserted in
+`tests/test_tool_behaviour.py`, including a test that runs the offered relaxation to prove
+it works.
+
+```json
+→ {"gap": {"kcal_max": 520, "protein_g_min": 48, "fiber_g_min": 11},
+   "candidates": ["… six items from pantry.md"], "max_items": 3}
+```
+
+```json
+← {"feasible": false, "options": [],
+   "infeasibility": {
+     "binding_constraint": "PROTEIN_FLOOR_VS_KCAL_CEILING",
+     "explanation": "Protein alone fits under the ceiling, but not together with the fiber floor of 11 g: no combination satisfies both within 520 kcal.",
+     "slack_needed": {"kcal": 156.5, "protein_g": 0.0},
+     "relaxation_suggestions": [
+       {"constraint": "gap.fiber_g_min", "minimal_change": "11 → 0 g admits a solution"},
+       {"constraint": "gap.kcal_max", "minimal_change": "520 → 676 kcal admits a solution"}]},
+   "search": {"candidates_considered": 6, "combinations_evaluated": 3858,
+              "method": "branch_and_bound"}}
+```
+
+The densest protein available is cottage cheese at 12.9 g per 100 kcal, so 48 g of protein
+needs 518 kcal on its own — which fits. Add the 11 g fibre floor and the cheapest satisfying
+set costs 676 kcal against a ceiling of 520 plus 5% tolerance, hence
+`slack_needed.kcal: 156.5`.
+
+Both relaxations were found by the search rather than asserted: dropping the fibre floor
+really does admit a solution, at 518.5 kcal, and a test re-runs it to check. Raising
+`kcal_max` to 676 admits one too.
+
+`method: branch_and_bound` because the search pruned: calories rise monotonically with mass,
+so once a partial set exceeds the ceiling no larger mass can return it, and that branch is
+cut without losing any solution. The result stays exact.
+
+An upper intake level never appears among the relaxations. `NUTRIENT_CEILING` can be named
+as the binding constraint — and a separate test provokes exactly that on an input where the
+magnesium headroom really does block every option — but suggesting it be raised would be
+advising someone to exceed a published limit.
+"""

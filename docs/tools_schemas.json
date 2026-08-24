@@ -1,0 +1,3192 @@
+{
+  "meta": {
+    "generated_at": "2026-08-24T13:33:31+00:00",
+    "endpoint": "http://127.0.0.1:8931/mcp",
+    "revision": "2026-07-28",
+    "revision_via": "server/discover",
+    "with_output_schema": 4
+  },
+  "tools": {
+    "check_supplement_stack": {
+      "description": "Evaluates a day or window of supplement products against NASEM upper intake levels and interaction rules. Decomposes products into nutrients via label composition, converts IU, mcg, DFE, RAE and NE into the basis each limit is actually expressed in, and refuses to evaluate a total-intake limit when the food contribution is missing rather than comparing mismatched totals. Returns violations with severity, evidence tier, measured endpoint and a citable reference id. Use after food resolution and before planning intake. Do not use for macronutrients, and do not treat its output as clinical guidance: upper intake levels are population reference values.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "AdHocNutrient": {
+            "additionalProperties": false,
+            "description": "Склад продукту, якого немає в каталозі, оголошений прямо у виклику.\n\nІснує, щоб «щось із полиці» не змушувало ні дописувати каталог, ні тихо\nпропускати прийнятий нутрієнт: агент читає етикетку з нотатки Obsidian і передає\nсклад типізованим аргументом.",
+            "properties": {
+              "nutrient": {
+                "$ref": "#/$defs/Nutrient",
+                "description": "Which nutrient this product delivers."
+              },
+              "amount": {
+                "description": "Nutrient content of ONE dispensing unit named by the item's `unit` (per capsule, per tablet, per ml, or per 1 g/mg/mcg for a bulk powder). Total intake is `dose` x this amount.",
+                "exclusiveMinimum": 0,
+                "title": "Amount",
+                "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/MassUnit",
+                "description": "Unit `amount` is expressed in. Dosage forms are not allowed here: a capsule cannot be the unit of its own content."
+              },
+              "form": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NutrientForm"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Natural (RRR-/d-) or synthetic (all-rac-/dl-). Required for vitamin E declared in IU, where 1 IU is 0.67 mg natural but 0.45 mg synthetic; omitting it there yields UNIT_UNCONVERTIBLE instead of a guess."
+              }
+            },
+            "required": [
+              "nutrient",
+              "amount",
+              "unit"
+            ],
+            "title": "AdHocNutrient",
+            "type": "object"
+          },
+          "Basis": {
+            "description": "The unit system an amount is accumulated in.\n\nThis enum is the single most load-bearing thing in the project. For folate,\nvitamin A and niacin the UL is expressed in a *different* basis than the one a\ntracker naturally sums in, so an amount without a basis is meaningless and\ncomparing two amounts of different bases produces confident false violations.",
+            "enum": [
+              "folic_acid",
+              "food_folate",
+              "dfe",
+              "preformed_retinol",
+              "carotenoid",
+              "rae",
+              "niacin",
+              "ne",
+              "as_nutrient"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "DoseUnit": {
+            "description": "Units a supplement dose can be expressed in, including dosage forms.",
+            "enum": [
+              "g",
+              "mg",
+              "mcg",
+              "iu",
+              "ml",
+              "capsule",
+              "tablet"
+            ],
+            "title": "DoseUnit",
+            "type": "string"
+          },
+          "EvidenceTier": {
+            "description": "How far the evidence for an interaction rule actually reaches.",
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "title": "EvidenceTier",
+            "type": "integer"
+          },
+          "IntakeItem": {
+            "additionalProperties": false,
+            "description": "Один прийом: скільки форм випуску прийнято, коли, і чий склад застосовувати.\n\n`dose` + `unit` — це кількість прийнятих форм випуску (1 капсула, 400 мг порошку),\nа не кількість нутрієнта; склад однієї форми приходить або з каталогу за\n`product_id`, або з `ad_hoc`. Рівно одне з двох — інакше було б два різні склади\nна один прийом.",
+            "properties": {
+              "product_id": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Product id from the supplements catalog, e.g. 'supp:d3_2000'. Mutually exclusive with `ad_hoc`: give exactly one.",
+                "title": "Product Id"
+              },
+              "ad_hoc": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AdHocNutrient"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Label composition for a product that is not in the catalog. Mutually exclusive with `product_id`: give exactly one."
+              },
+              "dose": {
+                "description": "How many `unit` were taken. Not the nutrient amount: for 'supp:d3_2000' at 1 capsule this is 1, not 2000.",
+                "exclusiveMinimum": 0,
+                "title": "Dose",
+                "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/DoseUnit",
+                "description": "What `dose` counts: a dosage form (capsule, tablet, ml) or a mass of the product itself (g, mg, mcg, iu)."
+              },
+              "time_hhmm": {
+                "anyOf": [
+                  {
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Local time of intake, 24h 'HH:MM'. Omit if unknown; timing and fat-solubility rules are then skipped for this item rather than assumed.",
+                "title": "Time Hhmm"
+              },
+              "with_fat": {
+                "default": false,
+                "description": "Whether the item was taken with a fat-containing meal. Only affects A/D/E/K absorption advice, never a status claim.",
+                "title": "With Fat",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "dose",
+              "unit"
+            ],
+            "title": "IntakeItem",
+            "type": "object"
+          },
+          "LifeStage": {
+            "enum": [
+              "none",
+              "pregnant",
+              "lactating"
+            ],
+            "title": "LifeStage",
+            "type": "string"
+          },
+          "MassUnit": {
+            "description": "Units a nutrient amount can be expressed in.",
+            "enum": [
+              "g",
+              "mg",
+              "mcg",
+              "iu"
+            ],
+            "title": "MassUnit",
+            "type": "string"
+          },
+          "Nutrient": {
+            "description": "Nutrients the reference tables actually carry a row for.",
+            "enum": [
+              "magnesium",
+              "zinc",
+              "copper",
+              "calcium",
+              "iron",
+              "selenium",
+              "potassium",
+              "sodium",
+              "vitamin_a",
+              "vitamin_c",
+              "vitamin_d",
+              "vitamin_e",
+              "vitamin_k",
+              "folate",
+              "niacin",
+              "vitamin_b6",
+              "vitamin_b12",
+              "epa_dha"
+            ],
+            "title": "Nutrient",
+            "type": "string"
+          },
+          "NutrientAmount": {
+            "additionalProperties": false,
+            "description": "An amount that knows both which unit system it uses and which intakes it sums.\n\nA bare number here would silently reintroduce the folate/retinol/niacin error the whole\ndesign exists to avoid, which is why `basis` is required and not defaulted. `pool`\ndefaults to `total` because that is what the reference tables assume unless a footnote\nsays otherwise.",
+            "properties": {
+              "amount": {
+                "description": "Amount in `unit`.",
+                "minimum": 0,
+                "title": "Amount",
+                "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/MassUnit",
+                "description": "Unit `amount` is expressed in."
+              },
+              "basis": {
+                "$ref": "#/$defs/Basis",
+                "description": "Unit system this amount is expressed in. Required: an amount without a basis cannot be compared to a limit."
+              },
+              "pool": {
+                "$ref": "#/$defs/Pool",
+                "default": "total",
+                "description": "Which intakes were summed into this amount. A PHARMACOLOGICAL_ONLY or SUPPLEMENT_AND_FORTIFIED limit may only be compared against the supplemental pool."
+              }
+            },
+            "required": [
+              "amount",
+              "unit",
+              "basis"
+            ],
+            "title": "NutrientAmount",
+            "type": "object"
+          },
+          "NutrientForm": {
+            "description": "Хіральна форма нутрієнта, бо для вітаміну E вона змінює саму конверсію.\n\n1 МО натурального (RRR-/d-) = 0.67 мг, синтетичного (all-rac-/dl-) = 0.45 мг —\nце не одна конверсія з похибкою, а два різні коефіцієнти, тому без форми\nперерахунок МО для вітаміну E віддає `UNIT_UNCONVERTIBLE`.",
+            "enum": [
+              "natural",
+              "synthetic"
+            ],
+            "title": "NutrientForm",
+            "type": "string"
+          },
+          "Pool": {
+            "description": "Which *pool* of intake an amount belongs to — orthogonal to `Basis`.\n\nKeeping these apart matters, and conflating them produces a wrong answer on the single\nmost important row of the demo. `Basis` says which unit system a number is expressed in\n(folic acid vs DFE); `Pool` says which intakes were summed into it (supplements only vs\nfood plus supplements). Magnesium's limit is written in plain elemental magnesium — so\nits basis is ordinary — while its scope restricts comparison to the supplemental pool.\nA single enum holding both cannot express that, and silently skips the comparison.",
+            "enum": [
+              "food",
+              "supplemental",
+              "total"
+            ],
+            "title": "Pool",
+            "type": "string"
+          },
+          "Sex": {
+            "enum": [
+              "male",
+              "female"
+            ],
+            "title": "Sex",
+            "type": "string"
+          },
+          "SupplementProfile": {
+            "additionalProperties": false,
+            "description": "Профіль у мінімальному обсязі, від якого залежить сам ліміт.\n\nUL пишуться на вікову групу, статтю й життєвий етап (магній — 350 мг з 9 років,\nфолієва кислота у вагітних інша), тому без цих полів правило не оцінюється, а не\nоцінюється за середнім дорослим.",
+            "properties": {
+              "age_years": {
+                "description": "Age in years; UL rows are age-banded, so this selects the row.",
+                "maximum": 100,
+                "minimum": 1,
+                "title": "Age Years",
+                "type": "integer"
+              },
+              "sex": {
+                "$ref": "#/$defs/Sex",
+                "description": "Biological sex; some UL rows differ by sex."
+              },
+              "life_stage": {
+                "$ref": "#/$defs/LifeStage",
+                "default": "none",
+                "description": "Pregnancy or lactation selects a different UL row where one exists."
+              }
+            },
+            "required": [
+              "age_years",
+              "sex"
+            ],
+            "title": "SupplementProfile",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "intake": {
+            "description": "Products taken over the window. Each item gives how many dosage forms were taken plus exactly one composition source: a catalog `product_id` or an `ad_hoc` label.",
+            "items": {
+              "$ref": "#/$defs/IntakeItem"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Intake",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/$defs/SupplementProfile",
+            "description": "Age, sex and life stage. Upper limits are published per age band, sex and life stage, so a rule is not evaluated without them."
+          },
+          "food_micronutrients": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/$defs/NutrientAmount"
+                },
+                "propertyNames": {
+                  "$ref": "#/$defs/Nutrient"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Micronutrients from food, keyed by nutrient, each with its own basis - pass the `micros` block returned by resolve_food_entries. Without it, limits whose scope is TOTAL are reported in `scope_blocked` instead of being compared against supplement-only totals.",
+            "title": "Food Micronutrients"
+          },
+          "window_days": {
+            "default": 1,
+            "description": "How many days the intake covers. Fat-soluble vitamins accumulate, so a single day says little about A/D/E/K; 1 means today only and disables the adherence block.",
+            "maximum": 30,
+            "minimum": 1,
+            "title": "Window Days",
+            "type": "integer"
+          },
+          "evidence_tier_min": {
+            "$ref": "#/$defs/EvidenceTier",
+            "default": 1,
+            "description": "Filters interaction rules by evidence tier number: 1 clinical outcome, 2 large single-meal absorption effect, 3 informational. Rules with a tier below this value are omitted, so the default of 1 reports every tier, each labelled with its own endpoint. Upper-limit comparisons and nutrient overlaps are not evidence-tiered claims and are always reported regardless of this value."
+          },
+          "clinician_override": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/Nutrient"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nutrients taken under medical supervision. The published limit carries an exclusion clause for exactly this case, so these are reported with the clause attached instead of as violations.",
+            "title": "Clinician Override"
+          }
+        },
+        "required": [
+          "intake",
+          "profile"
+        ],
+        "title": "check_supplement_stackArguments"
+      },
+      "outputSchema": {
+        "$defs": {
+          "Accumulator": {
+            "additionalProperties": false,
+            "description": "Один незалежний акумулятор — серце туліса, а не проміжна змінна у виводі.\n\nФолат, вітамін A і ніацин мають по два-три акумулятори (`folic_acid`/`food_folate`/\nпохідний `dfe`; `preformed_retinol`/`carotenoid`/похідний `rae`; `niacin`/`ne`), і з\nUL порівнюється лише той, у чиєму базисі ліміт написаний. Похідні існують для\nчитача, а не для порівняння.",
+            "properties": {
+              "nutrient": {
+                "$ref": "#/$defs/Nutrient",
+                "description": "Nutrient accumulated."
+              },
+              "basis": {
+                "$ref": "#/$defs/Basis",
+                "description": "Unit system this total is accumulated in. Derived bases (dfe, rae, ne) are reported but never compared to a UL."
+              },
+              "pool": {
+                "$ref": "#/$defs/Pool",
+                "description": "Which intakes were summed. A PHARMACOLOGICAL_ONLY or SUPPLEMENT_AND_FORTIFIED limit may only be compared against the supplemental pool; a TOTAL limit needs the total pool, which is why it blocks without a food contribution."
+              },
+              "amount": {
+                "description": "Total over the window in `unit`.",
+                "minimum": 0,
+                "title": "Amount",
+                "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/MassUnit",
+                "description": "Unit `amount` is expressed in."
+              }
+            },
+            "required": [
+              "nutrient",
+              "basis",
+              "pool",
+              "amount",
+              "unit"
+            ],
+            "title": "Accumulator",
+            "type": "object"
+          },
+          "Adherence": {
+            "additionalProperties": false,
+            "description": "Статистика регулярності за вікном; існує лише коли вікно ширше за день.",
+            "properties": {
+              "window_days": {
+                "description": "Window the statistic was computed over. Below 2 days there is nothing to be regular about, and the whole block is null.",
+                "maximum": 30,
+                "minimum": 2,
+                "title": "Window Days",
+                "type": "integer"
+              },
+              "per_product": {
+                "description": "One row per product seen in the window.",
+                "items": {
+                  "$ref": "#/$defs/ProductAdherence"
+                },
+                "title": "Per Product",
+                "type": "array"
+              }
+            },
+            "required": [
+              "window_days",
+              "per_product"
+            ],
+            "title": "Adherence",
+            "type": "object"
+          },
+          "Basis": {
+            "description": "The unit system an amount is accumulated in.\n\nThis enum is the single most load-bearing thing in the project. For folate,\nvitamin A and niacin the UL is expressed in a *different* basis than the one a\ntracker naturally sums in, so an amount without a basis is meaningless and\ncomparing two amounts of different bases produces confident false violations.",
+            "enum": [
+              "folic_acid",
+              "food_folate",
+              "dfe",
+              "preformed_retinol",
+              "carotenoid",
+              "rae",
+              "niacin",
+              "ne",
+              "as_nutrient"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "Endpoint": {
+            "description": "What the primary study for a rule actually measured.",
+            "enum": [
+              "single_meal_absorption",
+              "serum_status",
+              "clinical_outcome"
+            ],
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "EvidenceTier": {
+            "description": "How far the evidence for an interaction rule actually reaches.",
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "title": "EvidenceTier",
+            "type": "integer"
+          },
+          "MassUnit": {
+            "description": "Units a nutrient amount can be expressed in.",
+            "enum": [
+              "g",
+              "mg",
+              "mcg",
+              "iu"
+            ],
+            "title": "MassUnit",
+            "type": "string"
+          },
+          "Nutrient": {
+            "description": "Nutrients the reference tables actually carry a row for.",
+            "enum": [
+              "magnesium",
+              "zinc",
+              "copper",
+              "calcium",
+              "iron",
+              "selenium",
+              "potassium",
+              "sodium",
+              "vitamin_a",
+              "vitamin_c",
+              "vitamin_d",
+              "vitamin_e",
+              "vitamin_k",
+              "folate",
+              "niacin",
+              "vitamin_b6",
+              "vitamin_b12",
+              "epa_dha"
+            ],
+            "title": "Nutrient",
+            "type": "string"
+          },
+          "Pool": {
+            "description": "Which *pool* of intake an amount belongs to — orthogonal to `Basis`.\n\nKeeping these apart matters, and conflating them produces a wrong answer on the single\nmost important row of the demo. `Basis` says which unit system a number is expressed in\n(folic acid vs DFE); `Pool` says which intakes were summed into it (supplements only vs\nfood plus supplements). Magnesium's limit is written in plain elemental magnesium — so\nits basis is ordinary — while its scope restricts comparison to the supplemental pool.\nA single enum holding both cannot express that, and silently skips the comparison.",
+            "enum": [
+              "food",
+              "supplemental",
+              "total"
+            ],
+            "title": "Pool",
+            "type": "string"
+          },
+          "ProductAdherence": {
+            "additionalProperties": false,
+            "description": "Регулярність по одному продукту — побічний, але безкоштовний вихід вікна.",
+            "properties": {
+              "product_id": {
+                "description": "Catalog product id.",
+                "minLength": 1,
+                "title": "Product Id",
+                "type": "string"
+              },
+              "days_taken": {
+                "description": "Days in the window the product appears in the ledger.",
+                "minimum": 0,
+                "title": "Days Taken",
+                "type": "integer"
+              },
+              "days_expected": {
+                "description": "Days in the window it was expected on.",
+                "minimum": 1,
+                "title": "Days Expected",
+                "type": "integer"
+              },
+              "pct": {
+                "description": "days_taken as a percent of days_expected, 0-100.",
+                "maximum": 100,
+                "minimum": 0,
+                "title": "Pct",
+                "type": "number"
+              }
+            },
+            "required": [
+              "product_id",
+              "days_taken",
+              "days_expected",
+              "pct"
+            ],
+            "title": "ProductAdherence",
+            "type": "object"
+          },
+          "ScopeBlocked": {
+            "additionalProperties": false,
+            "description": "Правило, яке tool відмовився оцінювати — успіх із причиною, а не тиха відсутність.\n\nПорівняти добавкові 50 мкг вітаміну D зі стелею 100 мкг, написаною для повного\nраціону, означало б віддати завідомо неправильний запас; структура каже, чого\nсаме бракує, щоб агент міг це полагодити одним повторним викликом.",
+            "properties": {
+              "nutrient": {
+                "$ref": "#/$defs/Nutrient",
+                "description": "Nutrient whose rule was not evaluated."
+              },
+              "ul_scope": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/UlScope"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Scope of the limit that could not be applied; this is why supplement-only totals are not comparable to it."
+              },
+              "reason": {
+                "$ref": "#/$defs/ScopeBlockedReason",
+                "description": "Which precondition is missing."
+              },
+              "detail": {
+                "description": "What exactly is missing and what would unblock it, e.g. which nutrient and basis to pass in `food_micronutrients`.",
+                "minLength": 1,
+                "title": "Detail",
+                "type": "string"
+              }
+            },
+            "required": [
+              "nutrient",
+              "reason",
+              "detail"
+            ],
+            "title": "ScopeBlocked",
+            "type": "object"
+          },
+          "ScopeBlockedReason": {
+            "description": "Чому саме правило не оцінювалося — двох причин достатньо, і вони різні.\n\nПерша — внеску їжі немає взагалі; друга — внесок є, але не в тому базисі, у якому\nнаписаний ліміт (RAE замість преформованого ретинолу), і тоді підстановка була б\nтихою заміною одиниці.",
+            "enum": [
+              "TOTAL_SCOPE_REQUIRES_FOOD_CONTRIBUTION",
+              "BASIS_UNAVAILABLE_IN_FOOD_CONTRIBUTION"
+            ],
+            "title": "ScopeBlockedReason",
+            "type": "string"
+          },
+          "Severity": {
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "UlScope": {
+            "description": "Which intake a published upper limit is meant to apply to.\n\n`PHARMACOLOGICAL_ONLY` is not a synonym for \"from supplements\": the magnesium\nfootnote says \"intake from a pharmacological agent only\", and food magnesium alone\napproaches 350 mg, so scoring whole-diet magnesium against it flags a healthy diet.",
+            "enum": [
+              "TOTAL",
+              "SUPPLEMENT_AND_FORTIFIED",
+              "PHARMACOLOGICAL_ONLY"
+            ],
+            "title": "UlScope",
+            "type": "string"
+          },
+          "Violation": {
+            "additionalProperties": false,
+            "description": "Порушення правила — попередження з провенансом, ніколи не заборона.\n\nUL має власне застереження (не застосовується до людей під медичним наглядом), тому\n`exclusion_clause` і `footnote_verbatim` їдуть разом із числом: на питання «звідки\n350» відповідь мусить бути у самій відповіді, а не в голові автора.",
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/ViolationCode",
+                "description": "Which rule fired."
+              },
+              "severity": {
+                "$ref": "#/$defs/Severity",
+                "description": "How strongly to act; 'info' means report without advice."
+              },
+              "nutrient": {
+                "$ref": "#/$defs/Nutrient",
+                "description": "Nutrient the rule is about. For pair rules (zinc/copper, calcium/iron) this is the affected nutrient and `detail` names the other side."
+              },
+              "basis": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Basis"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Basis `observed` and `limit` are both expressed in. Required for UL_EXCEEDED; absent for rules that compare no numbers."
+              },
+              "observed": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Observed total in `unit`, in `basis`.",
+                "title": "Observed"
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Published limit in `unit`, in `basis`.",
+                "title": "Limit"
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MassUnit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Unit both `observed` and `limit` are expressed in."
+              },
+              "ul_scope": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/UlScope"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Which intake the limit applies to. PHARMACOLOGICAL_ONLY is not a synonym for 'from supplements': magnesium from food alone approaches 350 mg."
+              },
+              "evidence_tier": {
+                "$ref": "#/$defs/EvidenceTier",
+                "description": "How far the evidence reaches: 1 clinical outcome, 2 large single-meal absorption effect, 3 informational only."
+              },
+              "endpoint": {
+                "$ref": "#/$defs/Endpoint",
+                "description": "What the primary study actually measured. A single-meal absorption endpoint does not support a blood-status claim."
+              },
+              "reference_id": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Citable id of the reference row, e.g. 'nasem_1997:mg_ul_9plus'. Required for UL_EXCEEDED.",
+                "title": "Reference Id"
+              },
+              "footnote_verbatim": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The reference footnote copied verbatim, not paraphrased. Required for UL_EXCEEDED.",
+                "title": "Footnote Verbatim"
+              },
+              "exclusion_clause": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Verbatim clause stating whom the limit does not apply to. Required for UL_EXCEEDED: the limit is a population reference value.",
+                "title": "Exclusion Clause"
+              },
+              "window_days": {
+                "anyOf": [
+                  {
+                    "maximum": 30,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Number of days `observed` was accumulated over, so a fat-soluble total is readable.",
+                "title": "Window Days"
+              },
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Human-readable specifics: the other side of a pair rule, the timing, or what the endpoint does and does not support.",
+                "title": "Detail"
+              }
+            },
+            "required": [
+              "code",
+              "severity",
+              "nutrient",
+              "evidence_tier",
+              "endpoint"
+            ],
+            "title": "Violation",
+            "type": "object"
+          },
+          "ViolationCode": {
+            "description": "Шість кодів §5.3 — enum, а не рядок, щоб код порушення не можна було вигадати.\n\nТри з них (`ABSORPTION_CONFLICT`, `ABSORPTION_SYNERGY`, `FAT_SOLUBLE_NO_FAT`)\nтримаються на абсорбції за один прийом, тому кожне порушення обов'язково несе\n`evidence_tier` і `endpoint`: інакше підказка про таймінг читалася б як клінічний\nвисновок.",
+            "enum": [
+              "UL_EXCEEDED",
+              "NUTRIENT_OVERLAP",
+              "ABSORPTION_CONFLICT",
+              "ABSORPTION_SYNERGY",
+              "FAT_SOLUBLE_NO_FAT",
+              "TIMING_CONFLICT"
+            ],
+            "title": "ViolationCode",
+            "type": "string"
+          },
+          "WithinLimit": {
+            "additionalProperties": false,
+            "description": "Нутрієнт, оцінений і не перевищений — з чесним запасом, а не просто відсутністю в `violations`.\n\nЦе єдиний вихід, з якого агент виводить стелі для планувальника\n(`limit - observed`), тому рядок існує явно: «немає в порушеннях» і «оцінено й\nвписується» — різні твердження.",
+            "properties": {
+              "nutrient": {
+                "$ref": "#/$defs/Nutrient",
+                "description": "Nutrient that was evaluated against a limit."
+              },
+              "observed": {
+                "description": "Observed total, in the basis the limit is expressed in.",
+                "minimum": 0,
+                "title": "Observed",
+                "type": "number"
+              },
+              "limit": {
+                "description": "Published limit for this profile.",
+                "exclusiveMinimum": 0,
+                "title": "Limit",
+                "type": "number"
+              },
+              "headroom_pct": {
+                "description": "Percent of the limit still unused: 100 x (limit - observed) / limit. Never negative here; a negative headroom is a violation, not a within-limits row.",
+                "minimum": 0,
+                "title": "Headroom Pct",
+                "type": "number"
+              }
+            },
+            "required": [
+              "nutrient",
+              "observed",
+              "limit",
+              "headroom_pct"
+            ],
+            "title": "WithinLimit",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Коренева відповідь: чотири різні результати можуть співіснувати в одному виклику.\n\nПорушення, нутрієнт без референсу, правило, яке відмовилися оцінювати, і нутрієнт\nу межах — це не чотири стани туліса, а чотири рядки одного результату, тому всі\nсписки завжди присутні й порожній список є змістовною відповіддю.",
+        "properties": {
+          "accumulators": {
+            "description": "Independent per-basis totals. Folate, vitamin A and niacin appear more than once here on purpose.",
+            "items": {
+              "$ref": "#/$defs/Accumulator"
+            },
+            "title": "Accumulators",
+            "type": "array"
+          },
+          "violations": {
+            "description": "Rules that fired. Warnings with provenance, never a block: upper intake levels are population reference values.",
+            "items": {
+              "$ref": "#/$defs/Violation"
+            },
+            "title": "Violations",
+            "type": "array"
+          },
+          "within_limits": {
+            "description": "Nutrients evaluated against a limit and found below it, with remaining headroom.",
+            "items": {
+              "$ref": "#/$defs/WithinLimit"
+            },
+            "title": "Within Limits",
+            "type": "array"
+          },
+          "no_reference": {
+            "description": "Nutrients with no published upper limit at all (EPA/DHA has none in the DRI). Not a violation and not an error.",
+            "items": {
+              "$ref": "#/$defs/Nutrient"
+            },
+            "title": "No Reference",
+            "type": "array"
+          },
+          "scope_blocked": {
+            "description": "Limits deliberately not evaluated because the food contribution needed by their scope is missing or in the wrong basis.",
+            "items": {
+              "$ref": "#/$defs/ScopeBlocked"
+            },
+            "title": "Scope Blocked",
+            "type": "array"
+          },
+          "unmatched_products": {
+            "description": "Product ids from `intake` that are not in the catalog; their nutrients are absent from every total above.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched Products",
+            "type": "array"
+          },
+          "adherence": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Adherence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Regularity over the window, or null when window_days is 1 - an explicit empty success, not a missing field."
+          },
+          "micro_coverage": {
+            "description": "Share of the intake whose nutrient composition was actually resolved. Every unmatched product, blocked scope and missing reference lowers it.",
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Micro Coverage",
+            "type": "number"
+          },
+          "reference_version": {
+            "description": "Version of the reference tables the limits came from, e.g. 'nasem-appJ-2019'.",
+            "minLength": 1,
+            "title": "Reference Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accumulators",
+          "violations",
+          "within_limits",
+          "no_reference",
+          "scope_blocked",
+          "unmatched_products",
+          "adherence",
+          "micro_coverage",
+          "reference_version"
+        ],
+        "title": "SupplementStackResult",
+        "type": "object"
+      }
+    },
+    "evaluate_daily_energy_model": {
+      "description": "Reconciles resolved intake against energy expenditure from a Whoop CSV export and the user's declared deficit policy, returning remaining kcal and macro headroom for the day. Expenditure uses one of three explicit accounting models and never adds a basal estimate on top of a Whoop total, which already includes basal. All policy constants — deficit targets, recovery threshold, protein floor — are optional inputs with documented defaults, not hidden constants. Use once per day after food entries are resolved. Do not use to look up a BMR formula, and do not call it before resolution: partial intake produces a misleading remainder.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "EnergyPolicy": {
+            "additionalProperties": false,
+            "description": "Політика дефіциту, оголошена користувачем у `profile.md`, а не твердження сервера.\n\nКожне поле опційне з дефолтом: це знімає неозвучену медичну заяву, робить гілку\nнизького recovery видимою в даних і перетворює «зроби невелику зміну\nконфігурації» на один рядок у нотатці, після якого змінюється кожне число далі.",
+            "properties": {
+              "expenditure_model": {
+                "$ref": "#/$defs/ExpenditureModel",
+                "default": "reconciled",
+                "description": "Which accounting model produces expenditure. `reconciled` splits the Whoop daily total into basal plus activity residual; `whoop_tdee` takes the total as-is; `mifflin_only` ignores the CSV and uses the equation alone. None of them adds a basal estimate on top of a Whoop total."
+              },
+              "target_deficit_kcal": {
+                "default": 500,
+                "description": "Energy deficit to apply on a normal day, kcal. Passing this explicitly is what makes `target.reason` report `user_override`.",
+                "maximum": 1200,
+                "minimum": 0,
+                "title": "Target Deficit Kcal",
+                "type": "integer"
+              },
+              "low_recovery_deficit_kcal": {
+                "default": 250,
+                "description": "Smaller deficit to apply when Whoop recovery is below `recovery_threshold_pct`, kcal.",
+                "maximum": 1200,
+                "minimum": 0,
+                "title": "Low Recovery Deficit Kcal",
+                "type": "integer"
+              },
+              "recovery_threshold_pct": {
+                "default": 45,
+                "description": "Whoop recovery percentage below which the low-recovery deficit replaces the normal one.",
+                "maximum": 100,
+                "minimum": 0,
+                "title": "Recovery Threshold Pct",
+                "type": "integer"
+              },
+              "protein_floor_g_per_kg": {
+                "default": 1.8,
+                "description": "Protein floor in grams per kilogram of body weight; intake below it raises PROTEIN_FLOOR_BREACH.",
+                "maximum": 3.0,
+                "minimum": 0.8,
+                "title": "Protein Floor G Per Kg",
+                "type": "number"
+              },
+              "underlog_ratio": {
+                "default": 0.9,
+                "description": "Intake below BMR times this ratio raises UNDERLOG_SUSPECTED.",
+                "maximum": 1.5,
+                "minimum": 0.3,
+                "title": "Underlog Ratio",
+                "type": "number"
+              },
+              "trend_window_days": {
+                "default": 14,
+                "description": "Length of the rolling window, in days, used to compare observed weight trend against the trend predicted from energy balance. A shorter history yields `reconciliation: null` plus TREND_WINDOW_TOO_SHORT, not an error.",
+                "maximum": 30,
+                "minimum": 7,
+                "title": "Trend Window Days",
+                "type": "integer"
+              },
+              "energy_density_kcal_per_kg": {
+                "default": 7700,
+                "description": "Energy density of body tissue, kcal per kilogram, used to turn a weight-trend gap into kcal per day. A physiological conversion rather than a policy, lifted into the schema for the same reason as the rest: otherwise `reconciliation.residual_kcal_per_day` is not derivable from the output.",
+                "maximum": 9000,
+                "minimum": 6000,
+                "title": "Energy Density Kcal Per Kg",
+                "type": "number"
+              },
+              "strict_cycles": {
+                "default": false,
+                "description": "How to treat a date carrying two complete Whoop cycles. False (default): take the longest cycle and raise the TWO_CYCLES_FOR_DATE flag. True: fail the call with WHOOP_CYCLE_AMBIGUOUS instead of choosing. One data state, one documented reaction per value.",
+                "title": "Strict Cycles",
+                "type": "boolean"
+              }
+            },
+            "title": "EnergyPolicy",
+            "type": "object"
+          },
+          "EnergyProfile": {
+            "additionalProperties": false,
+            "description": "Антропометрія, без якої TDEE не рахується.\n\nУсі п'ять полів обов'язкові свідомо: за браку поля туліс відмовляється\n(`PROFILE_INCOMPLETE`), а не підставляє середнє по популяції. Приходить з\n`profile.md` через Obsidian MCP типізованим аргументом — власний сервер vault\nне читає.",
+            "properties": {
+              "sex": {
+                "$ref": "#/$defs/Sex",
+                "description": "Biological sex, as the Mifflin-St Jeor equation uses it."
+              },
+              "age_years": {
+                "description": "Age in whole years.",
+                "maximum": 100,
+                "minimum": 14,
+                "title": "Age Years",
+                "type": "integer"
+              },
+              "height_cm": {
+                "description": "Standing height in centimetres.",
+                "maximum": 230,
+                "minimum": 120,
+                "title": "Height Cm",
+                "type": "number"
+              },
+              "weight_kg": {
+                "description": "Body weight in kilograms, as declared in the profile note. Echoed back in `expenditure.bmr_basis.weight_kg_used` when it is the weight actually used.",
+                "maximum": 250,
+                "minimum": 35,
+                "title": "Weight Kg",
+                "type": "number"
+              },
+              "goal": {
+                "$ref": "#/$defs/Goal",
+                "description": "Direction the user is steering weight in."
+              }
+            },
+            "required": [
+              "sex",
+              "age_years",
+              "height_cm",
+              "weight_kg",
+              "goal"
+            ],
+            "title": "EnergyProfile",
+            "type": "object"
+          },
+          "ExpenditureModel": {
+            "description": "Спосіб обліку витрат — оголошений явно, бо саме тут ховається подвійний BMR.\n\n`whoop_tdee` бере добовий тотал Whoop як є; `mifflin_only` не читає CSV взагалі;\n`reconciled` (дефолт) розкладає тотал на BMR і залишок активності. Жоден із трьох\nне додає власну базальну оцінку ПОВЕРХ Whoop-тоталу, який базальну вже містить —\nтаке додавання завищує витрати в 1.6–1.75×.",
+            "enum": [
+              "reconciled",
+              "whoop_tdee",
+              "mifflin_only"
+            ],
+            "title": "ExpenditureModel",
+            "type": "string"
+          },
+          "Goal": {
+            "description": "Напрям, у який користувач веде вагу — визначає знак і сенс цільового дефіциту.",
+            "enum": [
+              "lose",
+              "maintain",
+              "gain"
+            ],
+            "title": "Goal",
+            "type": "string"
+          },
+          "IntakeTotals": {
+            "additionalProperties": false,
+            "description": "Спожите за день — сума виходу `resolve_food_entries`, а не незалежна оцінка.\n\nВикликати до розв'язання їжі не можна: часткове споживання дає осмислено\nвиглядаючий, але хибний залишок.",
+            "properties": {
+              "kcal": {
+                "description": "Total energy consumed, kcal, computed from resolved entry components.",
+                "minimum": 0,
+                "title": "Kcal",
+                "type": "number"
+              },
+              "protein_g": {
+                "description": "Total protein consumed, grams.",
+                "minimum": 0,
+                "title": "Protein G",
+                "type": "number"
+              },
+              "fat_g": {
+                "description": "Total fat consumed, grams.",
+                "minimum": 0,
+                "title": "Fat G",
+                "type": "number"
+              },
+              "carb_g": {
+                "description": "Total carbohydrate consumed, grams.",
+                "minimum": 0,
+                "title": "Carb G",
+                "type": "number"
+              },
+              "fiber_g": {
+                "description": "Total dietary fibre consumed, grams.",
+                "minimum": 0,
+                "title": "Fiber G",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kcal",
+              "protein_g",
+              "fat_g",
+              "carb_g",
+              "fiber_g"
+            ],
+            "title": "IntakeTotals",
+            "type": "object"
+          },
+          "Sex": {
+            "enum": [
+              "male",
+              "female"
+            ],
+            "title": "Sex",
+            "type": "string"
+          }
+        },
+        "properties": {
+          "date": {
+            "description": "Day to evaluate, YYYY-MM-DD. Matched against the local date of Whoop `Wake onset`, so a Whoop cycle that began the previous evening still belongs to this date.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Date",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/$defs/EnergyProfile",
+            "description": "Anthropometrics and goal, as declared in the user's profile note and passed in as typed arguments. A missing field fails the call instead of substituting a population average."
+          },
+          "intake": {
+            "$ref": "#/$defs/IntakeTotals",
+            "description": "Day totals from resolved food entries. Call this tool after resolution: partial intake produces a misleading remainder."
+          },
+          "policy": {
+            "$ref": "#/$defs/EnergyPolicy",
+            "default": {
+              "expenditure_model": "reconciled",
+              "target_deficit_kcal": 500,
+              "low_recovery_deficit_kcal": 250,
+              "recovery_threshold_pct": 45,
+              "protein_floor_g_per_kg": 1.8,
+              "underlog_ratio": 0.9,
+              "trend_window_days": 14,
+              "energy_density_kcal_per_kg": 7700.0,
+              "strict_cycles": false
+            },
+            "description": "User-declared deficit policy. Every field is optional and defaulted; the defaults in force are echoed back in `policy_effective`."
+          }
+        },
+        "required": [
+          "date",
+          "profile",
+          "intake"
+        ],
+        "title": "evaluate_daily_energy_modelArguments"
+      },
+      "outputSchema": {
+        "$defs": {
+          "BmrBasis": {
+            "additionalProperties": false,
+            "description": "Чому `bmr_kcal` саме такий, а не рівний підручниковому Mifflin.\n\nПрорейт тривалістю циклу й інша вага дають те саме число, тому без цього блоку\nїх неможливо відрізнити — і виведення BMR із виходу ламається.",
+            "properties": {
+              "weight_kg_used": {
+                "description": "Body weight, kg, actually substituted into the equation.",
+                "exclusiveMinimum": 0,
+                "title": "Weight Kg Used",
+                "type": "number"
+              },
+              "weight_source": {
+                "$ref": "#/$defs/WeightSource",
+                "description": "Where that weight came from. Named explicitly because the profile note and the Whoop weight series can disagree; a gap above 2 kg also raises WEIGHT_SOURCE_DISAGREEMENT."
+              },
+              "prorated_to_cycle": {
+                "description": "Whether the 24-hour basal figure was scaled by `cycle_hours` / 24. True means `bmr_kcal` is below the textbook daily value by construction.",
+                "title": "Prorated To Cycle",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "weight_kg_used",
+              "weight_source",
+              "prorated_to_cycle"
+            ],
+            "title": "BmrBasis",
+            "type": "object"
+          },
+          "CycleSource": {
+            "description": "Звідки взявся ключ дня — з циклу Whoop чи з календарної дати без циклу.",
+            "enum": [
+              "whoop_cycle",
+              "mifflin_fallback"
+            ],
+            "title": "CycleSource",
+            "type": "string"
+          },
+          "EnergyFlag": {
+            "additionalProperties": false,
+            "description": "Одна проблема якості моделі: машинний код плюс людський детальний рядок.",
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/EnergyFlagCode",
+                "description": "Stable machine-readable flag code."
+              },
+              "detail": {
+                "description": "Human-readable detail, carrying the numbers that triggered the flag.",
+                "minLength": 1,
+                "title": "Detail",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "detail"
+            ],
+            "title": "EnergyFlag",
+            "type": "object"
+          },
+          "EnergyFlagCode": {
+            "description": "Проблеми якості моделі, які не роблять виклик збоєм.\n\nФлаг — це твердження про дані, а не про людину: `UNDERLOG_SUSPECTED` каже, що\nспожите нижче BMR × `underlog_ratio`, і нічого більше.",
+            "enum": [
+              "PROTEIN_FLOOR_BREACH",
+              "UNDERLOG_SUSPECTED",
+              "TWO_CYCLES_FOR_DATE",
+              "TREND_WINDOW_TOO_SHORT",
+              "ACTIVITY_RESIDUAL_NEGATIVE",
+              "WEIGHT_SOURCE_DISAGREEMENT"
+            ],
+            "title": "EnergyFlagCode",
+            "type": "string"
+          },
+          "EnergyPolicyEffective": {
+            "additionalProperties": false,
+            "description": "Ті самі дев'ять констант після застосування дефолтів — усі обов'язкові.\n\nОкрема модель, а не `EnergyPolicy` з опційними полями: у виході «поле відсутнє»\nне буває, і саме повнота цього відлуння робить кожне число результату виводним\nбез доступу до вихідного коду.",
+            "properties": {
+              "expenditure_model": {
+                "$ref": "#/$defs/ExpenditureModel",
+                "description": "Which accounting model produces expenditure. `reconciled` splits the Whoop daily total into basal plus activity residual; `whoop_tdee` takes the total as-is; `mifflin_only` ignores the CSV and uses the equation alone. None of them adds a basal estimate on top of a Whoop total."
+              },
+              "target_deficit_kcal": {
+                "description": "Energy deficit to apply on a normal day, kcal. Passing this explicitly is what makes `target.reason` report `user_override`.",
+                "maximum": 1200,
+                "minimum": 0,
+                "title": "Target Deficit Kcal",
+                "type": "integer"
+              },
+              "low_recovery_deficit_kcal": {
+                "description": "Smaller deficit to apply when Whoop recovery is below `recovery_threshold_pct`, kcal.",
+                "maximum": 1200,
+                "minimum": 0,
+                "title": "Low Recovery Deficit Kcal",
+                "type": "integer"
+              },
+              "recovery_threshold_pct": {
+                "description": "Whoop recovery percentage below which the low-recovery deficit replaces the normal one.",
+                "maximum": 100,
+                "minimum": 0,
+                "title": "Recovery Threshold Pct",
+                "type": "integer"
+              },
+              "protein_floor_g_per_kg": {
+                "description": "Protein floor in grams per kilogram of body weight; intake below it raises PROTEIN_FLOOR_BREACH.",
+                "maximum": 3.0,
+                "minimum": 0.8,
+                "title": "Protein Floor G Per Kg",
+                "type": "number"
+              },
+              "underlog_ratio": {
+                "description": "Intake below BMR times this ratio raises UNDERLOG_SUSPECTED.",
+                "maximum": 1.5,
+                "minimum": 0.3,
+                "title": "Underlog Ratio",
+                "type": "number"
+              },
+              "trend_window_days": {
+                "description": "Length of the rolling window, in days, used to compare observed weight trend against the trend predicted from energy balance. A shorter history yields `reconciliation: null` plus TREND_WINDOW_TOO_SHORT, not an error.",
+                "maximum": 30,
+                "minimum": 7,
+                "title": "Trend Window Days",
+                "type": "integer"
+              },
+              "energy_density_kcal_per_kg": {
+                "description": "Energy density of body tissue, kcal per kilogram, used to turn a weight-trend gap into kcal per day. A physiological conversion rather than a policy, lifted into the schema for the same reason as the rest: otherwise `reconciliation.residual_kcal_per_day` is not derivable from the output.",
+                "maximum": 9000,
+                "minimum": 6000,
+                "title": "Energy Density Kcal Per Kg",
+                "type": "number"
+              },
+              "strict_cycles": {
+                "description": "How to treat a date carrying two complete Whoop cycles. False (default): take the longest cycle and raise the TWO_CYCLES_FOR_DATE flag. True: fail the call with WHOOP_CYCLE_AMBIGUOUS instead of choosing. One data state, one documented reaction per value.",
+                "title": "Strict Cycles",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "expenditure_model",
+              "target_deficit_kcal",
+              "low_recovery_deficit_kcal",
+              "recovery_threshold_pct",
+              "protein_floor_g_per_kg",
+              "underlog_ratio",
+              "trend_window_days",
+              "energy_density_kcal_per_kg",
+              "strict_cycles"
+            ],
+            "title": "EnergyPolicyEffective",
+            "type": "object"
+          },
+          "EnergyUnit": {
+            "description": "Одиниця, розпізнана в заголовку `Energy burned` CSV-експорту.\n\nЗаголовок залежить від локалі, тому одиниця повідомляється у виході: тихий дефолт\nу ккал на кДж-експорті завищив би кожне число в 4.184×.",
+            "enum": [
+              "kcal",
+              "kj"
+            ],
+            "title": "EnergyUnit",
+            "type": "string"
+          },
+          "Expenditure": {
+            "additionalProperties": false,
+            "description": "Витрати за цикл, розкладені так, щоб кожне число перевірялося арифметикою.\n\nWhoop-тотал уже містить базальну складову, включно зі сном; колонки «тільки\nактивність» в експорті не існує, тому активність тут — залишок, а не окреме\nджерело.",
+            "properties": {
+              "model": {
+                "$ref": "#/$defs/ExpenditureModel",
+                "description": "Accounting model that produced these numbers."
+              },
+              "bmr_kcal": {
+                "description": "Basal energy for the cycle, kcal. Derivable from `bmr_basis` and `cycle_hours`: Mifflin-St Jeor on `bmr_basis.weight_kg_used`, scaled by `cycle_hours` / 24 when `bmr_basis.prorated_to_cycle` is true.",
+                "minimum": 0,
+                "title": "Bmr Kcal",
+                "type": "number"
+              },
+              "whoop_total_kcal": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Whoop `Energy burned` for the cycle, kcal, already converted from the detected unit. Null when no CSV row was read at all (`mifflin_only`), which is not the same as zero.",
+                "title": "Whoop Total Kcal"
+              },
+              "activity_residual_kcal": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`whoop_total_kcal` minus `bmr_kcal`, clamped at 0. A clamp means the Whoop basal model disagrees with ours and ACTIVITY_RESIDUAL_NEGATIVE is raised. Null when there is no Whoop total to subtract from.",
+                "title": "Activity Residual Kcal"
+              },
+              "tdee_kcal": {
+                "description": "Total daily energy expenditure actually used for the budget, kcal.",
+                "minimum": 0,
+                "title": "Tdee Kcal",
+                "type": "number"
+              },
+              "unit_detected": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/EnergyUnit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Unit found in the CSV `Energy burned` header; kJ values are divided by 4.184. Null when no CSV was read. An unrecognised header fails the call rather than defaulting."
+              },
+              "cycle_start_local": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Start of the sleep-to-sleep cycle (YYYY-MM-DDTHH:MM, local wall time, no offset). Null when no cycle was used.",
+                "title": "Cycle Start Local"
+              },
+              "cycle_end_local": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "End of the cycle (YYYY-MM-DDTHH:MM, local wall time, no offset). Null when no cycle was used, or when the cycle is still open.",
+                "title": "Cycle End Local"
+              },
+              "cycle_hours": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cycle length in hours. A Whoop row is a cycle from sleep onset to sleep onset, not a calendar day, so this is rarely exactly 24 and is the proration factor for `bmr_kcal`.",
+                "title": "Cycle Hours"
+              },
+              "bmr_basis": {
+                "$ref": "#/$defs/BmrBasis",
+                "description": "Which weight and which proration produced `bmr_kcal`."
+              }
+            },
+            "required": [
+              "model",
+              "bmr_kcal",
+              "whoop_total_kcal",
+              "activity_residual_kcal",
+              "tdee_kcal",
+              "unit_detected",
+              "cycle_start_local",
+              "cycle_end_local",
+              "cycle_hours",
+              "bmr_basis"
+            ],
+            "title": "Expenditure",
+            "type": "object"
+          },
+          "ExpenditureModel": {
+            "description": "Спосіб обліку витрат — оголошений явно, бо саме тут ховається подвійний BMR.\n\n`whoop_tdee` бере добовий тотал Whoop як є; `mifflin_only` не читає CSV взагалі;\n`reconciled` (дефолт) розкладає тотал на BMR і залишок активності. Жоден із трьох\nне додає власну базальну оцінку ПОВЕРХ Whoop-тоталу, який базальну вже містить —\nтаке додавання завищує витрати в 1.6–1.75×.",
+            "enum": [
+              "reconciled",
+              "whoop_tdee",
+              "mifflin_only"
+            ],
+            "title": "ExpenditureModel",
+            "type": "string"
+          },
+          "Reconciliation": {
+            "additionalProperties": false,
+            "description": "Калібрування моделі спостереженим трендом ваги — те, чого формула не скаже.\n\nПозитивний `residual_kcal_per_day` означає, що тренд повільніший за передбачений\nіз балансу: або витрати завищені, або логування занижене на цю величину.",
+            "properties": {
+              "observed_trend_kg_per_week": {
+                "description": "Weight trend measured from the weight series over the window, kg per week. Negative means losing.",
+                "title": "Observed Trend Kg Per Week",
+                "type": "number"
+              },
+              "predicted_trend_kg_per_week": {
+                "description": "Weight trend predicted from the energy balance over the same window, kg per week.",
+                "title": "Predicted Trend Kg Per Week",
+                "type": "number"
+              },
+              "residual_kcal_per_day": {
+                "description": "(predicted minus observed) kg per week times `policy_effective.energy_density_kcal_per_kg`, divided by 7. Positive means the model overstates expenditure or the log understates intake.",
+                "title": "Residual Kcal Per Day",
+                "type": "number"
+              },
+              "days_used": {
+                "description": "Number of days with usable data inside the window.",
+                "minimum": 0,
+                "title": "Days Used",
+                "type": "integer"
+              },
+              "confidence": {
+                "$ref": "#/$defs/TrendConfidence",
+                "description": "How much weight to put on this calibration, given window length and noise."
+              }
+            },
+            "required": [
+              "observed_trend_kg_per_week",
+              "predicted_trend_kg_per_week",
+              "residual_kcal_per_day",
+              "days_used",
+              "confidence"
+            ],
+            "title": "Reconciliation",
+            "type": "object"
+          },
+          "Remaining": {
+            "additionalProperties": false,
+            "description": "Залишок бюджету на день — те, що споживає планувальник.\n\nТри поля, не п'ять: жиру й вуглеводів тут немає, бо політика ставить підлогу\nбілка й фібри, а не їх.",
+            "properties": {
+              "kcal": {
+                "description": "Energy left for the day: `tdee_kcal` minus `deficit_kcal_applied` minus intake kcal. Negative means the budget is already spent.",
+                "title": "Kcal",
+                "type": "number"
+              },
+              "protein_g": {
+                "description": "Protein still needed to reach the floor, grams. Zero or negative means the floor is already met.",
+                "title": "Protein G",
+                "type": "number"
+              },
+              "fiber_g": {
+                "description": "Fibre still needed to reach the daily fibre target, grams. Zero or negative means it is already met.",
+                "title": "Fiber G",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kcal",
+              "protein_g",
+              "fiber_g"
+            ],
+            "title": "Remaining",
+            "type": "object"
+          },
+          "Target": {
+            "additionalProperties": false,
+            "description": "Єдине місце в системі, де є число «ціль» — решта туліс її вигадувати не має права.",
+            "properties": {
+              "deficit_kcal_applied": {
+                "description": "Deficit actually subtracted from expenditure, kcal.",
+                "title": "Deficit Kcal Applied",
+                "type": "integer"
+              },
+              "reason": {
+                "$ref": "#/$defs/TargetReason",
+                "description": "Why this deficit and not another: `default` for the policy default, `low_recovery` when `recovery_pct` fell below the threshold, `user_override` when the caller passed `policy.target_deficit_kcal` explicitly."
+              },
+              "recovery_pct": {
+                "anyOf": [
+                  {
+                    "maximum": 100,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Whoop recovery for the cycle, percent. Null when no recovery value was read, in which case the low-recovery branch cannot fire.",
+                "title": "Recovery Pct"
+              }
+            },
+            "required": [
+              "deficit_kcal_applied",
+              "reason",
+              "recovery_pct"
+            ],
+            "title": "Target",
+            "type": "object"
+          },
+          "TargetReason": {
+            "description": "Чому застосований саме цей дефіцит — щоб гілка була видима у даних, а не в коді.",
+            "enum": [
+              "default",
+              "low_recovery",
+              "user_override"
+            ],
+            "title": "TargetReason",
+            "type": "string"
+          },
+          "TrendConfidence": {
+            "description": "Наскільки довіряти калібруванню тренду — функція довжини й шумності вікна.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "TrendConfidence",
+            "type": "string"
+          },
+          "WeightSource": {
+            "description": "Чия вага пішла в Mifflin — і чому серії Whoop тут немає.\n\nПеревірено 24.08 на реальному експорті: **у Whoop немає колонки ваги ні в\n`physiological_cycles.csv`, ні в `sleeps.csv`, ні в `workouts.csv`, ні в\n`journal_entries.csv`** (журнал несе рівно чотири yes/no-питання, і жодне не про вагу).\nТому вага приходить лише з vault: `profile.weight_kg` — поточне значення, а\n`weight_series[]` — датований лог для калібрування тренду.\n\nВиявилось, що так навіть чистіше: вага лишається в Obsidian і доїжджає типізованим\nаргументом, тобто межа «власний сервер ніколи не читає vault» не має винятку.",
+            "enum": [
+              "profile_arg",
+              "profile_series"
+            ],
+            "title": "WeightSource",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Коренева модель результату — денна енергетична модель із доказовою базою.\n\nПорожній успіх тут виглядає як `reconciliation: null` плюс флаг\nTREND_WINDOW_TOO_SHORT: коротка історія — це відсутній блок, а не збій.",
+        "properties": {
+          "date": {
+            "description": "The requested date, echoed back.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Date",
+            "type": "string"
+          },
+          "cycle_key": {
+            "description": "Day key the expenditure row was matched on: the local date of Whoop `Wake onset`, which is not necessarily the calendar date of the cycle's start.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Cycle Key",
+            "type": "string"
+          },
+          "cycle_source": {
+            "$ref": "#/$defs/CycleSource",
+            "description": "Whether a Whoop cycle backed this result or the equation stood alone."
+          },
+          "expenditure": {
+            "$ref": "#/$defs/Expenditure",
+            "description": "Expenditure for the cycle, decomposed so that every number can be re-derived."
+          },
+          "reconciliation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Reconciliation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Calibration of the model against the observed weight trend. Null when history is shorter than `policy_effective.trend_window_days` — an empty success with a flag, not a failure."
+          },
+          "target": {
+            "$ref": "#/$defs/Target",
+            "description": "Deficit applied today and why."
+          },
+          "remaining": {
+            "$ref": "#/$defs/Remaining",
+            "description": "Budget left for the rest of the day."
+          },
+          "flags": {
+            "description": "Model-quality problems that do not make the call fail. Empty list means none fired.",
+            "items": {
+              "$ref": "#/$defs/EnergyFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "policy_effective": {
+            "$ref": "#/$defs/EnergyPolicyEffective",
+            "description": "Every policy constant after defaults were applied. Present so the caller can re-derive each number above without reading the server's source."
+          }
+        },
+        "required": [
+          "date",
+          "cycle_key",
+          "cycle_source",
+          "expenditure",
+          "reconciliation",
+          "target",
+          "remaining",
+          "flags",
+          "policy_effective"
+        ],
+        "title": "DailyEnergyModelResult",
+        "type": "object"
+      }
+    },
+    "plan_gap_closing_intake": {
+      "description": "Searches for combinations of available foods that close a remaining energy and protein gap within tolerance while satisfying typed constraints, including supplement timing and absorption constraints produced by check_supplement_stack. Returns ranked options, or an infeasible result naming the binding constraint and the minimal relaxation that would admit a solution. This is constraint satisfaction over what is available, not a dietary recommendation. Use only when a nonzero remainder exists. Do not use to suggest foods in general, and never relax an upper-intake-level constraint.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Basis": {
+            "description": "The unit system an amount is accumulated in.\n\nThis enum is the single most load-bearing thing in the project. For folate,\nvitamin A and niacin the UL is expressed in a *different* basis than the one a\ntracker naturally sums in, so an amount without a basis is meaningless and\ncomparing two amounts of different bases produces confident false violations.",
+            "enum": [
+              "folic_acid",
+              "food_folate",
+              "dfe",
+              "preformed_retinol",
+              "carotenoid",
+              "rae",
+              "niacin",
+              "ne",
+              "as_nutrient"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "Candidate": {
+            "additionalProperties": false,
+            "description": "Одна доступна позиція, з якої дозволено складати план.\n\nКандидатів передає агент (комора з Obsidian, розв'язана першим тулісом) — сервер\nне має власного файлового джерела для них, і саме тому планувальник лишається\nчистою функцією від входу.",
+            "properties": {
+              "id": {
+                "description": "Stable id of the candidate item.",
+                "minLength": 1,
+                "title": "Id",
+                "type": "string"
+              },
+              "name": {
+                "description": "Human-readable name, echoed back in options.",
+                "minLength": 1,
+                "title": "Name",
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/FoodSource",
+                "description": "Where this candidate's composition came from."
+              },
+              "kcal_per_100g": {
+                "description": "Energy per 100 g.",
+                "minimum": 0,
+                "title": "Kcal Per 100G",
+                "type": "number"
+              },
+              "protein_g_per_100g": {
+                "description": "Protein grams per 100 g.",
+                "minimum": 0,
+                "title": "Protein G Per 100G",
+                "type": "number"
+              },
+              "fat_g_per_100g": {
+                "description": "Fat grams per 100 g. This is what makes REQUIRE_FAT_IN_SLOT evaluable.",
+                "minimum": 0,
+                "title": "Fat G Per 100G",
+                "type": "number"
+              },
+              "carb_g_per_100g": {
+                "description": "Carbohydrate grams per 100 g.",
+                "minimum": 0,
+                "title": "Carb G Per 100G",
+                "type": "number"
+              },
+              "fiber_g_per_100g": {
+                "description": "Fiber grams per 100 g.",
+                "minimum": 0,
+                "title": "Fiber G Per 100G",
+                "type": "number"
+              },
+              "min_g": {
+                "description": "Smallest portion that may be taken of this item.",
+                "exclusiveMinimum": 0,
+                "title": "Min G",
+                "type": "number"
+              },
+              "max_g": {
+                "description": "Largest portion that may be taken of this item.",
+                "exclusiveMinimum": 0,
+                "title": "Max G",
+                "type": "number"
+              },
+              "step_g": {
+                "description": "Portion granularity; masses are discrete multiples of this step, not continuous.",
+                "exclusiveMinimum": 0,
+                "title": "Step G",
+                "type": "number"
+              },
+              "slot_hhmm": {
+                "anyOf": [
+                  {
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Local time of the slot this item would go into. Required for any *_IN_SLOT constraint to be evaluable; omit only when no slot constraint is in play.",
+                "title": "Slot Hhmm"
+              },
+              "micros_per_100g": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/NutrientAmount"
+                    },
+                    "propertyNames": {
+                      "$ref": "#/$defs/Nutrient"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Micronutrients per 100 g of this candidate, each in the basis its limit is written in (carried over from resolve_food_entries micros[], same basis). Required for DO_NOT_INCREASE_NUTRIENT to be evaluable.",
+                "title": "Micros Per 100G"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "source",
+              "kcal_per_100g",
+              "protein_g_per_100g",
+              "fat_g_per_100g",
+              "carb_g_per_100g",
+              "fiber_g_per_100g",
+              "min_g",
+              "max_g",
+              "step_g"
+            ],
+            "title": "Candidate",
+            "type": "object"
+          },
+          "ConstraintCode": {
+            "description": "Типізовані констрейнти, які приймає планувальник.\n\nКонстрейнти приходять об'єктами цього енуму, а не прокинутим виходом\n`check_supplement_stack`: чужий блоб на вході — це те, за що знімають бали за\n«schemas are explicit, constrained», і водночас те, що робить залежність\ntool→tool невидимою.",
+            "enum": [
+              "AVOID_IN_SLOT",
+              "REQUIRE_FAT_IN_SLOT",
+              "DO_NOT_INCREASE_NUTRIENT",
+              "EXCLUDE_ITEM"
+            ],
+            "title": "ConstraintCode",
+            "type": "string"
+          },
+          "ConstraintSpec": {
+            "additionalProperties": false,
+            "description": "Один типізований констрейнт, з умовно обов'язковими квантифікаторами.\n\nПідполя обов'язкові рівно для свого коду й заборонені для решти — інакше схема\nбрехала б: `{code: EXCLUDE_ITEM}` без `item_id` виглядав би валідним, а туліс не\nмав би чого виключати.",
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/ConstraintCode",
+                "description": "Which typed constraint this is."
+              },
+              "nutrient": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Nutrient"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Nutrient not to increase. Required iff code = DO_NOT_INCREASE_NUTRIENT."
+              },
+              "basis": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Basis"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Basis the ceiling is written in; must match the gap.nutrient_ceilings row. Required iff code = DO_NOT_INCREASE_NUTRIENT."
+              },
+              "slot_hhmm": {
+                "anyOf": [
+                  {
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Slot the constraint applies to. Required iff code ends with _IN_SLOT.",
+                "title": "Slot Hhmm"
+              },
+              "item_id": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Candidate id to exclude. Required iff code = EXCLUDE_ITEM.",
+                "title": "Item Id"
+              },
+              "severity": {
+                "$ref": "#/$defs/Severity",
+                "description": "How hard this constraint is. Reported back in constraint_notes and in relaxation suggestions; an upper-intake-level constraint is never the one relaxed, whatever its severity."
+              }
+            },
+            "required": [
+              "code",
+              "severity"
+            ],
+            "title": "ConstraintSpec",
+            "type": "object"
+          },
+          "FoodSource": {
+            "description": "Звідки взято склад кандидата.\n\nКандидати — це вже розв'язані позиції комори, тому набір джерел той самий, що в\n`resolve_food_entries`: провенанс мусить доїхати до плану, інакше не видно, чиїм\nчислом порахована опція.",
+            "enum": [
+              "office_catalog",
+              "usda_local",
+              "off_live"
+            ],
+            "title": "FoodSource",
+            "type": "string"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "description": "Залишок бюджету, який план мусить закрити.\n\nБагатоцільовий на рівні схеми: жадібний по калоріях набір порушує білковий поріг,\nтому ці три числа не зводяться до одного.",
+            "properties": {
+              "kcal_max": {
+                "description": "Upper bound on the energy the plan may add.",
+                "maximum": 2000,
+                "minimum": 0,
+                "title": "Kcal Max",
+                "type": "integer"
+              },
+              "protein_g_min": {
+                "description": "Protein grams the plan must reach.",
+                "minimum": 0,
+                "title": "Protein G Min",
+                "type": "number"
+              },
+              "fiber_g_min": {
+                "default": 0,
+                "description": "Fiber grams the plan must reach.",
+                "minimum": 0,
+                "title": "Fiber G Min",
+                "type": "number"
+              },
+              "nutrient_ceilings": {
+                "description": "Remaining headroom per nutrient, derived by the agent from check_supplement_stack within_limits[]. Required whenever any constraint has code DO_NOT_INCREASE_NUTRIENT: without a matching row that constraint is rejected with CONSTRAINT_NOT_EVALUABLE.",
+                "items": {
+                  "$ref": "#/$defs/NutrientCeiling"
+                },
+                "title": "Nutrient Ceilings",
+                "type": "array"
+              }
+            },
+            "required": [
+              "kcal_max",
+              "protein_g_min"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "MassUnit": {
+            "description": "Units a nutrient amount can be expressed in.",
+            "enum": [
+              "g",
+              "mg",
+              "mcg",
+              "iu"
+            ],
+            "title": "MassUnit",
+            "type": "string"
+          },
+          "Nutrient": {
+            "description": "Nutrients the reference tables actually carry a row for.",
+            "enum": [
+              "magnesium",
+              "zinc",
+              "copper",
+              "calcium",
+              "iron",
+              "selenium",
+              "potassium",
+              "sodium",
+              "vitamin_a",
+              "vitamin_c",
+              "vitamin_d",
+              "vitamin_e",
+              "vitamin_k",
+              "folate",
+              "niacin",
+              "vitamin_b6",
+              "vitamin_b12",
+              "epa_dha"
+            ],
+            "title": "Nutrient",
+            "type": "string"
+          },
+          "NutrientAmount": {
+            "additionalProperties": false,
+            "description": "An amount that knows both which unit system it uses and which intakes it sums.\n\nA bare number here would silently reintroduce the folate/retinol/niacin error the whole\ndesign exists to avoid, which is why `basis` is required and not defaulted. `pool`\ndefaults to `total` because that is what the reference tables assume unless a footnote\nsays otherwise.",
+            "properties": {
+              "amount": {
+                "description": "Amount in `unit`.",
+                "minimum": 0,
+                "title": "Amount",
+                "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/MassUnit",
+                "description": "Unit `amount` is expressed in."
+              },
+              "basis": {
+                "$ref": "#/$defs/Basis",
+                "description": "Unit system this amount is expressed in. Required: an amount without a basis cannot be compared to a limit."
+              },
+              "pool": {
+                "$ref": "#/$defs/Pool",
+                "default": "total",
+                "description": "Which intakes were summed into this amount. A PHARMACOLOGICAL_ONLY or SUPPLEMENT_AND_FORTIFIED limit may only be compared against the supplemental pool."
+              }
+            },
+            "required": [
+              "amount",
+              "unit",
+              "basis"
+            ],
+            "title": "NutrientAmount",
+            "type": "object"
+          },
+          "NutrientCeiling": {
+            "additionalProperties": false,
+            "description": "Скільки нутрієнта план ще має право додати.\n\nЦе жива залежність tool→tool: агент виводить `headroom_amount` із\n`within_limits[].limit − observed` попереднього туліса. Без цього рядка\n`DO_NOT_INCREASE_NUTRIENT` — декорація, бо «не збільшувати» без стелі не має\nчисла, з яким порівнювати.",
+            "properties": {
+              "nutrient": {
+                "$ref": "#/$defs/Nutrient",
+                "description": "Nutrient this ceiling applies to."
+              },
+              "basis": {
+                "$ref": "#/$defs/Basis",
+                "description": "Basis the headroom is expressed in. Must be the basis the limit itself is written in, i.e. the same basis check_supplement_stack reported."
+              },
+              "headroom_amount": {
+                "description": "How much of the nutrient the plan may still add, in `unit`. Derived by the agent from within_limits[].limit minus observed. Zero means no room.",
+                "minimum": 0,
+                "title": "Headroom Amount",
+                "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/MassUnit",
+                "description": "Unit `headroom_amount` is expressed in."
+              }
+            },
+            "required": [
+              "nutrient",
+              "basis",
+              "headroom_amount",
+              "unit"
+            ],
+            "title": "NutrientCeiling",
+            "type": "object"
+          },
+          "Pool": {
+            "description": "Which *pool* of intake an amount belongs to — orthogonal to `Basis`.\n\nKeeping these apart matters, and conflating them produces a wrong answer on the single\nmost important row of the demo. `Basis` says which unit system a number is expressed in\n(folic acid vs DFE); `Pool` says which intakes were summed into it (supplements only vs\nfood plus supplements). Magnesium's limit is written in plain elemental magnesium — so\nits basis is ordinary — while its scope restricts comparison to the supplemental pool.\nA single enum holding both cannot express that, and silently skips the comparison.",
+            "enum": [
+              "food",
+              "supplemental",
+              "total"
+            ],
+            "title": "Pool",
+            "type": "string"
+          },
+          "Severity": {
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "Tolerance": {
+            "additionalProperties": false,
+            "description": "Наскільки план дозволено перевищити енергетичну стелю.\n\nДискретні кроки мас майже ніколи не дають точного попадання, тому без допуску\nзадача штучно нерозв'язна.",
+            "properties": {
+              "kcal_over_pct": {
+                "default": 5,
+                "description": "Percent of gap.kcal_max the plan may exceed.",
+                "maximum": 20,
+                "minimum": 0,
+                "title": "Kcal Over Pct",
+                "type": "number"
+              }
+            },
+            "title": "Tolerance",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "gap": {
+            "$ref": "#/$defs/Gap",
+            "description": "The remainder the plan must close, with its typed thresholds."
+          },
+          "candidates": {
+            "description": "Available items the plan may draw on, passed in by the agent. The search never invents an item that is not here.",
+            "items": {
+              "$ref": "#/$defs/Candidate"
+            },
+            "maxItems": 80,
+            "minItems": 1,
+            "title": "Candidates",
+            "type": "array"
+          },
+          "constraints": {
+            "default": [],
+            "description": "Typed constraints, normally derived by the agent from check_supplement_stack violations. Each code must be evaluable from this input or the call fails with CONSTRAINT_NOT_EVALUABLE.",
+            "items": {
+              "$ref": "#/$defs/ConstraintSpec"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "exclusions": {
+            "default": [],
+            "description": "Candidate ids to drop before the search. Dropping every candidate is not an error: it is a computed result with binding_constraint EXCLUSIONS_TOO_BROAD.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Exclusions",
+            "type": "array"
+          },
+          "max_items": {
+            "default": 3,
+            "description": "Largest number of distinct items an option may contain.",
+            "maximum": 6,
+            "minimum": 1,
+            "title": "Max Items",
+            "type": "integer"
+          },
+          "tolerance": {
+            "$ref": "#/$defs/Tolerance",
+            "default": {
+              "kcal_over_pct": 5.0
+            },
+            "description": "How far an option may overshoot the energy ceiling."
+          },
+          "max_options": {
+            "default": 3,
+            "description": "How many ranked options to return.",
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Max Options",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gap",
+          "candidates"
+        ],
+        "title": "plan_gap_closing_intakeArguments"
+      },
+      "outputSchema": {
+        "$defs": {
+          "BindingConstraint": {
+            "description": "Умова, яка фактично зробила задачу нерозв'язною.\n\nВиводиться з порушеної умови, а не з того, яка перевірка спрацювала першою —\nінакше зв'язуючий констрейнт описував би порядок коду, а не задачу.",
+            "enum": [
+              "PROTEIN_FLOOR_VS_KCAL_CEILING",
+              "CANDIDATE_SET_TOO_THIN",
+              "EXCLUSIONS_TOO_BROAD",
+              "NUTRIENT_CEILING"
+            ],
+            "title": "BindingConstraint",
+            "type": "string"
+          },
+          "Infeasibility": {
+            "additionalProperties": false,
+            "description": "Пояснення, чому розв'язку немає. Присутність цього блоку — успіх, не помилка.\n\nПорожньо (`null`) лише тоді, коли `feasible: true`.",
+            "properties": {
+              "binding_constraint": {
+                "$ref": "#/$defs/BindingConstraint",
+                "description": "The condition that actually blocked every combination, derived from what was violated."
+              },
+              "explanation": {
+                "description": "Why no combination fits, in numbers the reader can check.",
+                "minLength": 1,
+                "title": "Explanation",
+                "type": "string"
+              },
+              "slack_needed": {
+                "$ref": "#/$defs/SlackNeeded",
+                "description": "How far each target is from admitting a solution."
+              },
+              "relaxation_suggestions": {
+                "description": "Minimal relaxations, never including an upper-intake-level constraint.",
+                "items": {
+                  "$ref": "#/$defs/RelaxationSuggestion"
+                },
+                "title": "Relaxation Suggestions",
+                "type": "array"
+              }
+            },
+            "required": [
+              "binding_constraint",
+              "explanation",
+              "slack_needed",
+              "relaxation_suggestions"
+            ],
+            "title": "Infeasibility",
+            "type": "object"
+          },
+          "PlanItem": {
+            "additionalProperties": false,
+            "description": "Одна позиція опції з конкретною масою, кратною `step_g` свого кандидата.",
+            "properties": {
+              "id": {
+                "description": "Candidate id this portion is taken from.",
+                "minLength": 1,
+                "title": "Id",
+                "type": "string"
+              },
+              "name": {
+                "description": "Candidate name, echoed for readability.",
+                "minLength": 1,
+                "title": "Name",
+                "type": "string"
+              },
+              "grams": {
+                "description": "Portion mass in grams; a multiple of the candidate's step_g.",
+                "exclusiveMinimum": 0,
+                "title": "Grams",
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "grams"
+            ],
+            "title": "PlanItem",
+            "type": "object"
+          },
+          "PlanOption": {
+            "additionalProperties": false,
+            "description": "Одна пропозиція набору. Опції відсортовані найкращою першою.",
+            "properties": {
+              "items": {
+                "description": "Portions making up this option; at most max_items entries.",
+                "items": {
+                  "$ref": "#/$defs/PlanItem"
+                },
+                "minItems": 1,
+                "title": "Items",
+                "type": "array"
+              },
+              "totals": {
+                "$ref": "#/$defs/PlanTotals",
+                "description": "Macros summed over items."
+              },
+              "satisfies": {
+                "$ref": "#/$defs/Satisfies",
+                "description": "Which of the three gap targets this option actually closes."
+              },
+              "constraint_notes": {
+                "description": "One note per constraint that shaped this option, naming the constraint it answers.",
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "title": "Constraint Notes",
+                "type": "array"
+              },
+              "score": {
+                "description": "Ranking key; higher is better. Comparable within one call only, not across calls.",
+                "title": "Score",
+                "type": "number"
+              }
+            },
+            "required": [
+              "items",
+              "totals",
+              "satisfies",
+              "constraint_notes",
+              "score"
+            ],
+            "title": "PlanOption",
+            "type": "object"
+          },
+          "PlanTotals": {
+            "additionalProperties": false,
+            "description": "Сума опції — обчислена зі складу позицій, а не заявлена.",
+            "properties": {
+              "kcal": {
+                "description": "Total energy of the option.",
+                "minimum": 0,
+                "title": "Kcal",
+                "type": "number"
+              },
+              "protein_g": {
+                "description": "Total protein grams.",
+                "minimum": 0,
+                "title": "Protein G",
+                "type": "number"
+              },
+              "fat_g": {
+                "description": "Total fat grams.",
+                "minimum": 0,
+                "title": "Fat G",
+                "type": "number"
+              },
+              "carb_g": {
+                "description": "Total carbohydrate grams.",
+                "minimum": 0,
+                "title": "Carb G",
+                "type": "number"
+              },
+              "fiber_g": {
+                "description": "Total fiber grams.",
+                "minimum": 0,
+                "title": "Fiber G",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kcal",
+              "protein_g",
+              "fat_g",
+              "carb_g",
+              "fiber_g"
+            ],
+            "title": "PlanTotals",
+            "type": "object"
+          },
+          "RelaxationSuggestion": {
+            "additionalProperties": false,
+            "description": "Мінімальна зміна одного входу, яка робить задачу розв'язною.\n\n`constraint` — це шлях поля входу (наприклад `fiber_g_min`), тому агент бачить,\nщо саме змінювати. UL-констрейнт тут не з'являється ніколи.",
+            "properties": {
+              "constraint": {
+                "description": "Input field or constraint code that would have to give.",
+                "minLength": 1,
+                "title": "Constraint",
+                "type": "string"
+              },
+              "minimal_change": {
+                "description": "Smallest change to it that admits a solution, e.g. '11 -> 6 g'.",
+                "minLength": 1,
+                "title": "Minimal Change",
+                "type": "string"
+              }
+            },
+            "required": [
+              "constraint",
+              "minimal_change"
+            ],
+            "title": "RelaxationSuggestion",
+            "type": "object"
+          },
+          "Satisfies": {
+            "additionalProperties": false,
+            "description": "Який саме поріг закрито — по одному прапорцю на ціль.\n\nОдин агрегований `ok` приховав би, що набір взяв калорії, але не добрав білка, —\nа це і є та гілка, на яку агент реагує різними шляхами.",
+            "properties": {
+              "kcal": {
+                "description": "Total energy is within kcal_max plus tolerance.",
+                "title": "Kcal",
+                "type": "boolean"
+              },
+              "protein": {
+                "description": "Total protein reaches protein_g_min.",
+                "title": "Protein",
+                "type": "boolean"
+              },
+              "fiber": {
+                "description": "Total fiber reaches fiber_g_min.",
+                "title": "Fiber",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kcal",
+              "protein",
+              "fiber"
+            ],
+            "title": "Satisfies",
+            "type": "object"
+          },
+          "SearchMethod": {
+            "description": "Яким пошуком отримано відповідь — це те, що робить результат перевірним.",
+            "enum": [
+              "exhaustive",
+              "branch_and_bound"
+            ],
+            "title": "SearchMethod",
+            "type": "string"
+          },
+          "SearchStats": {
+            "additionalProperties": false,
+            "description": "Скільки роботи насправді зроблено — це те, що відрізняє пошук від фільтра.",
+            "properties": {
+              "candidates_considered": {
+                "description": "Candidates left after exclusions and constraints.",
+                "minimum": 0,
+                "title": "Candidates Considered",
+                "type": "integer"
+              },
+              "combinations_evaluated": {
+                "description": "Combinations actually scored.",
+                "minimum": 0,
+                "title": "Combinations Evaluated",
+                "type": "integer"
+              },
+              "method": {
+                "$ref": "#/$defs/SearchMethod",
+                "description": "Search strategy used."
+              }
+            },
+            "required": [
+              "candidates_considered",
+              "combinations_evaluated",
+              "method"
+            ],
+            "title": "SearchStats",
+            "type": "object"
+          },
+          "SlackNeeded": {
+            "additionalProperties": false,
+            "description": "Наскільки треба посунути межі, щоб розв'язок з'явився — по кожній цілі окремо.",
+            "properties": {
+              "kcal": {
+                "description": "Extra kcal of headroom that would admit a solution.",
+                "minimum": 0,
+                "title": "Kcal",
+                "type": "number"
+              },
+              "protein_g": {
+                "description": "Protein grams that would have to be given up.",
+                "minimum": 0,
+                "title": "Protein G",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kcal",
+              "protein_g"
+            ],
+            "title": "SlackNeeded",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Корінь результату §5.4.\n\n`feasible: false` з названим зв'язуючим констрейнтом — один із трьох класів\nрезультату («порожній успіх»), а не збій: збій ішов би як MCP tool error з кодом\nіз `PlannerErrorCode`.",
+        "properties": {
+          "feasible": {
+            "description": "Whether at least one combination satisfies the gap and constraints.",
+            "title": "Feasible",
+            "type": "boolean"
+          },
+          "options": {
+            "description": "Ranked options, best first; empty exactly when feasible is false.",
+            "items": {
+              "$ref": "#/$defs/PlanOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "infeasibility": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Infeasibility"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing fits, present exactly when feasible is false. Null on a feasible result."
+          },
+          "search": {
+            "$ref": "#/$defs/SearchStats",
+            "description": "What the search actually did, for auditing the result."
+          }
+        },
+        "required": [
+          "feasible",
+          "options",
+          "infeasibility",
+          "search"
+        ],
+        "title": "GapClosingPlanResult",
+        "type": "object"
+      }
+    },
+    "resolve_food_entries": {
+      "description": "Resolves free-text food log lines into normalized entries with computed macronutrients. Tries an office-catering catalog of composed dishes first, then a local USDA subset, then the Open Food Facts API for barcoded packaged products; unmatched lines come back with ranked candidates rather than a guess. Macros are always computed from component grams, never read from a stored total. Use when a food log needs to become structured data, or to re-resolve after correcting a portion, unit or exclusion. Do not use for supplements, and do not use to look up a single food's nutrition as a reference question.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "AliasConfirmation": {
+            "additionalProperties": false,
+            "description": "Підтверджене людиною відображення фрази на конкретний id.\n\nЦе вхід у видимий побічний ефект: рядок аліасів. Сховище комітиться порожнім, тому\nнавчання показується живцем, а не приходить пре-заповненим.",
+            "properties": {
+              "raw_text": {
+                "description": "Journal phrase the human confirmed.",
+                "minLength": 1,
+                "title": "Raw Text",
+                "type": "string"
+              },
+              "resolved_id": {
+                "description": "Item id the phrase resolves to, e.g. 'usda:171705'.",
+                "minLength": 1,
+                "title": "Resolved Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "raw_text",
+              "resolved_id"
+            ],
+            "title": "AliasConfirmation",
+            "type": "object"
+          },
+          "ComponentRole": {
+            "description": "Роль компонента у складеній страві — одиниця виключення.\n\nІснує, щоб цикл виправлення був викликом того самого туліса з іншим аргументом\n(«без соусу»), а не переписаною нотаткою журналу.",
+            "enum": [
+              "protein",
+              "carb",
+              "fat",
+              "veg",
+              "sauce",
+              "dairy"
+            ],
+            "title": "ComponentRole",
+            "type": "string"
+          },
+          "FoodLogEntryInput": {
+            "additionalProperties": false,
+            "description": "Один рядок журналу як його написала людина, плюс поправки від агента.\n\nПоправки (`fraction`, `exclude_component_roles`) живуть тут, а не в нотатці:\nагент ніколи не редагує харчовий лог, тому цикл виправлення — це повторний виклик\nз іншими аргументами.",
+            "properties": {
+              "raw_text": {
+                "description": "Verbatim food log line as the human wrote it.",
+                "maxLength": 200,
+                "minLength": 1,
+                "title": "Raw Text",
+                "type": "string"
+              },
+              "logged_at": {
+                "anyOf": [
+                  {
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Local time of day the entry was eaten, 'HH:MM'. Enables the DUPLICATE_ENTRY check.",
+                "title": "Logged At"
+              },
+              "fraction": {
+                "default": 1.0,
+                "description": "Portion of the resolved item actually eaten, in (0,1]. 0.5 means half.",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "title": "Fraction",
+                "type": "number"
+              },
+              "exclude_component_roles": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/ComponentRole"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Component roles to drop from a composed dish before computing macros, e.g. ['sauce'].",
+                "title": "Exclude Component Roles"
+              }
+            },
+            "required": [
+              "raw_text"
+            ],
+            "title": "FoodLogEntryInput",
+            "type": "object"
+          },
+          "FoodSource": {
+            "description": "Три джерела розв'язання — і водночас їхній пріоритет.\n\nПорядок значень тут не косметика: точність над повнотою. Кураторський каталог має\nканонічну вагу порції й перевірений склад, тому виграє завжди; жива мережа — остання.",
+            "enum": [
+              "office_catalog",
+              "usda_local",
+              "off_live"
+            ],
+            "title": "FoodSource",
+            "type": "string"
+          }
+        },
+        "properties": {
+          "entries": {
+            "description": "Food log lines to resolve, in journal order. One day of a hand-written log.",
+            "items": {
+              "$ref": "#/$defs/FoodLogEntryInput"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Entries",
+            "type": "array"
+          },
+          "sources": {
+            "default": [
+              "office_catalog",
+              "usda_local",
+              "off_live"
+            ],
+            "description": "Sources to try, in order; ORDER IS PRECEDENCE, the first match wins. Defaults to all three: office_catalog, then usda_local, then off_live. Curated catalog first is precision over completeness — it carries a canonical portion weight and a verified composition.",
+            "items": {
+              "$ref": "#/$defs/FoodSource"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Sources",
+            "type": "array"
+          },
+          "confirmations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/AliasConfirmation"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Human-confirmed phrase-to-id mappings. Non-empty writes alias rows (a side effect) and makes the same phrase resolve at confidence 1.0 next run.",
+            "title": "Confirmations"
+          },
+          "min_confidence": {
+            "default": 0.55,
+            "description": "Matches scoring below this go to `unresolved` with reason BELOW_MIN_CONFIDENCE instead of being returned as a guess.",
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Min Confidence",
+            "type": "number"
+          },
+          "persist": {
+            "default": false,
+            "description": "Write the resolved entries to the day ledger. Requires `ledger_date`.",
+            "title": "Persist",
+            "type": "boolean"
+          },
+          "ledger_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Journal day the ledger rows belong to, 'YYYY-MM-DD'. Required when `persist` is true.",
+            "title": "Ledger Date"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "resolve_food_entriesArguments"
+      },
+      "outputSchema": {
+        "$defs": {
+          "Basis": {
+            "description": "The unit system an amount is accumulated in.\n\nThis enum is the single most load-bearing thing in the project. For folate,\nvitamin A and niacin the UL is expressed in a *different* basis than the one a\ntracker naturally sums in, so an amount without a basis is meaningless and\ncomparing two amounts of different bases produces confident false violations.",
+            "enum": [
+              "folic_acid",
+              "food_folate",
+              "dfe",
+              "preformed_retinol",
+              "carotenoid",
+              "rae",
+              "niacin",
+              "ne",
+              "as_nutrient"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "Candidate": {
+            "additionalProperties": false,
+            "description": "Ранжований кандидат на нерозв'язаний рядок.\n\nКандидати замість припущення — це те, що робить `unresolved[]` порожнім успіхом з\nпричиною, а не тихим нулем: агенту є що показати людині й чим уточнити повторний запит.",
+            "properties": {
+              "id": {
+                "description": "Candidate item id, e.g. 'usda:171705'.",
+                "minLength": 1,
+                "title": "Id",
+                "type": "string"
+              },
+              "name": {
+                "description": "Candidate item name.",
+                "minLength": 1,
+                "title": "Name",
+                "type": "string"
+              },
+              "score": {
+                "description": "Ranking score; higher is a closer match.",
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Score",
+                "type": "number"
+              },
+              "source": {
+                "$ref": "#/$defs/FoodSource",
+                "description": "Source the candidate came from."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "score",
+              "source"
+            ],
+            "title": "Candidate",
+            "type": "object"
+          },
+          "ComponentUsed": {
+            "additionalProperties": false,
+            "description": "Один USDA-рядок і його маса у складі запису — доказ походження макро.\n\nПрисутність цього списку і є відповідь на атаку «зашиті демо-відповіді»: макро\nвідтворюються з одного лише складу, без жодного збереженого тотала.",
+            "properties": {
+              "usda_fdc_id": {
+                "description": "USDA FoodData Central id of the component row.",
+                "minimum": 1,
+                "title": "Usda Fdc Id",
+                "type": "integer"
+              },
+              "grams": {
+                "description": "Grams of this component contributed to the entry, after fraction and exclusions.",
+                "minimum": 0,
+                "title": "Grams",
+                "type": "number"
+              }
+            },
+            "required": [
+              "usda_fdc_id",
+              "grams"
+            ],
+            "title": "ComponentUsed",
+            "type": "object"
+          },
+          "FoodSource": {
+            "description": "Три джерела розв'язання — і водночас їхній пріоритет.\n\nПорядок значень тут не косметика: точність над повнотою. Кураторський каталог має\nканонічну вагу порції й перевірений склад, тому виграє завжди; жива мережа — остання.",
+            "enum": [
+              "office_catalog",
+              "usda_local",
+              "off_live"
+            ],
+            "title": "FoodSource",
+            "type": "string"
+          },
+          "MacroTotals": {
+            "additionalProperties": false,
+            "description": "Обчислені макро одного запису.\n\nЗавжди підсумок по `components_used[]` після застосування `fraction` і виключень —\nніколи не прочитаний зі сховища тотал.",
+            "properties": {
+              "kcal": {
+                "description": "Energy, kcal, computed from components.",
+                "minimum": 0,
+                "title": "Kcal",
+                "type": "number"
+              },
+              "protein_g": {
+                "description": "Protein, grams.",
+                "minimum": 0,
+                "title": "Protein G",
+                "type": "number"
+              },
+              "fat_g": {
+                "description": "Fat, grams.",
+                "minimum": 0,
+                "title": "Fat G",
+                "type": "number"
+              },
+              "carb_g": {
+                "description": "Carbohydrate, grams.",
+                "minimum": 0,
+                "title": "Carb G",
+                "type": "number"
+              },
+              "fiber_g": {
+                "description": "Dietary fiber, grams.",
+                "minimum": 0,
+                "title": "Fiber G",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kcal",
+              "protein_g",
+              "fat_g",
+              "carb_g",
+              "fiber_g"
+            ],
+            "title": "MacroTotals",
+            "type": "object"
+          },
+          "MassUnit": {
+            "description": "Units a nutrient amount can be expressed in.",
+            "enum": [
+              "g",
+              "mg",
+              "mcg",
+              "iu"
+            ],
+            "title": "MassUnit",
+            "type": "string"
+          },
+          "Nutrient": {
+            "description": "Nutrients the reference tables actually carry a row for.",
+            "enum": [
+              "magnesium",
+              "zinc",
+              "copper",
+              "calcium",
+              "iron",
+              "selenium",
+              "potassium",
+              "sodium",
+              "vitamin_a",
+              "vitamin_c",
+              "vitamin_d",
+              "vitamin_e",
+              "vitamin_k",
+              "folate",
+              "niacin",
+              "vitamin_b6",
+              "vitamin_b12",
+              "epa_dha"
+            ],
+            "title": "Nutrient",
+            "type": "string"
+          },
+          "NutrientAmount": {
+            "additionalProperties": false,
+            "description": "An amount that knows both which unit system it uses and which intakes it sums.\n\nA bare number here would silently reintroduce the folate/retinol/niacin error the whole\ndesign exists to avoid, which is why `basis` is required and not defaulted. `pool`\ndefaults to `total` because that is what the reference tables assume unless a footnote\nsays otherwise.",
+            "properties": {
+              "amount": {
+                "description": "Amount in `unit`.",
+                "minimum": 0,
+                "title": "Amount",
+                "type": "number"
+              },
+              "unit": {
+                "$ref": "#/$defs/MassUnit",
+                "description": "Unit `amount` is expressed in."
+              },
+              "basis": {
+                "$ref": "#/$defs/Basis",
+                "description": "Unit system this amount is expressed in. Required: an amount without a basis cannot be compared to a limit."
+              },
+              "pool": {
+                "$ref": "#/$defs/Pool",
+                "default": "total",
+                "description": "Which intakes were summed into this amount. A PHARMACOLOGICAL_ONLY or SUPPLEMENT_AND_FORTIFIED limit may only be compared against the supplemental pool."
+              }
+            },
+            "required": [
+              "amount",
+              "unit",
+              "basis"
+            ],
+            "title": "NutrientAmount",
+            "type": "object"
+          },
+          "Pool": {
+            "description": "Which *pool* of intake an amount belongs to — orthogonal to `Basis`.\n\nKeeping these apart matters, and conflating them produces a wrong answer on the single\nmost important row of the demo. `Basis` says which unit system a number is expressed in\n(folic acid vs DFE); `Pool` says which intakes were summed into it (supplements only vs\nfood plus supplements). Magnesium's limit is written in plain elemental magnesium — so\nits basis is ordinary — while its scope restricts comparison to the supplemental pool.\nA single enum holding both cannot express that, and silently skips the comparison.",
+            "enum": [
+              "food",
+              "supplemental",
+              "total"
+            ],
+            "title": "Pool",
+            "type": "string"
+          },
+          "Provenance": {
+            "description": "Звідки фізично взялися макро конкретного запису.\n\n`ESTIMATED_FROM_COMPONENTS` — не «один із варіантів», а нормальний і очікуваний шлях:\nжорстка межа №5 каже, що макро ЗАВЖДИ обчислені з `components_used[]`, а заявлені\nкаталогом тотали є входом рівно однієї перевірки (`CLAIMED_VS_COMPUTED_DELTA`) і\nструктурно не можуть стати відповіддю. Саме це закріплює `test_no_stored_macros.py`.\nДва інші значення описують записи, де складу немає взагалі: зважений рядок USDA і\nтранскрипція етикетки OFF.",
+            "enum": [
+              "estimated_from_components",
+              "usda_measured",
+              "off_label"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
+          "ResolveWarning": {
+            "additionalProperties": false,
+            "description": "Запис розв'язано, але щось у ньому виглядає підозріло.\n\nПопередження ніколи не блокують: вони існують, щоб агент повідомив свою\nінтерпретацію («інтерпретовано „1 авокадо\" як 1 шт, не 1 г»), а не щоб відмовитись.",
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/ResolveWarningCode",
+                "description": "Which entry-level check fired."
+              },
+              "entry_index": {
+                "description": "Zero-based index of the entry the warning is about.",
+                "minimum": 0,
+                "title": "Entry Index",
+                "type": "integer"
+              },
+              "severity": {
+                "$ref": "#/$defs/Severity",
+                "description": "How much the warning should influence the caller."
+              },
+              "detail": {
+                "description": "Human-readable specifics, including the numbers that triggered the check.",
+                "minLength": 1,
+                "title": "Detail",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "entry_index",
+              "severity",
+              "detail"
+            ],
+            "title": "ResolveWarning",
+            "type": "object"
+          },
+          "ResolveWarningCode": {
+            "description": "П'ять перевірок рівня записів — вони живуть тут, бо тут є контекст для них.\n\nПеревірка рівня енергетичної моделі не має чого робити в цьому тулісі, і навпаки:\nжоден інший туліс не бачить ні сусідніх рядків журналу, ні складу страви.",
+            "enum": [
+              "DUPLICATE_ENTRY",
+              "UNIT_MISMATCH_SUSPECTED",
+              "IMPLAUSIBLE_PORTION",
+              "CLAIMED_VS_COMPUTED_DELTA",
+              "LOW_CONFIDENCE_MATCH"
+            ],
+            "title": "ResolveWarningCode",
+            "type": "string"
+          },
+          "ResolvedEntry": {
+            "additionalProperties": false,
+            "description": "Розв'язаний рядок журналу — нормалізований, зважений, з обчисленими макро.\n\nЖодне поле виходу не має дефолта: §5.1 перелічує їх як поля, що присутні в КОЖНОМУ\nзаписі, а дефолт викинув би їх із `required` в `outputSchema` — і викликач уже не мав\nби права на них розраховувати. `micros{...}|null` тому обов'язкове-але-nullable:\nсаме `null` (а не відсутній ключ і не нуль) означає «джерело не звітує мікро».",
+            "properties": {
+              "index": {
+                "description": "Zero-based position of the source line in the request `entries` array.",
+                "minimum": 0,
+                "title": "Index",
+                "type": "integer"
+              },
+              "raw_text": {
+                "description": "Verbatim source line, echoed so the caller can report the interpretation.",
+                "title": "Raw Text",
+                "type": "string"
+              },
+              "resolved_id": {
+                "description": "Stable id of the matched item, prefixed by source, e.g. 'office:0142'.",
+                "minLength": 1,
+                "title": "Resolved Id",
+                "type": "string"
+              },
+              "name": {
+                "description": "Canonical item name from the matching source.",
+                "minLength": 1,
+                "title": "Name",
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/FoodSource",
+                "description": "Which source produced the match."
+              },
+              "provenance": {
+                "$ref": "#/$defs/Provenance",
+                "description": "How the macros were obtained. Normally 'estimated_from_components': macros are always computed from component grams, never read from a stored total."
+              },
+              "grams": {
+                "description": "Total mass attributed to this entry after portion normalization, fraction and exclusions.",
+                "minimum": 0,
+                "title": "Grams",
+                "type": "number"
+              },
+              "fraction_applied": {
+                "description": "Fraction actually applied, echoed so the caller can report 'ate half'.",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "title": "Fraction Applied",
+                "type": "number"
+              },
+              "macros": {
+                "$ref": "#/$defs/MacroTotals",
+                "description": "Macronutrients computed from `components_used`."
+              },
+              "micros": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/NutrientAmount"
+                    },
+                    "propertyNames": {
+                      "$ref": "#/$defs/Nutrient"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Per-nutrient food contribution, each carrying its own basis; null when the source reports no micronutrients at all. Feed this to check_supplement_stack as `food_micronutrients` — a total-scope limit cannot be evaluated without it.",
+                "title": "Micros"
+              },
+              "micro_coverage": {
+                "description": "Share of the requested nutrients this entry actually reports. Distinguishes 'not analysed' from zero.",
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Micro Coverage",
+                "type": "number"
+              },
+              "confidence": {
+                "description": "Match confidence; 1.0 for a confirmed alias.",
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Confidence",
+                "type": "number"
+              },
+              "components_used": {
+                "description": "Component rows the macros were summed from. Empty only for sources that carry no composition (a measured USDA row or an OFF label).",
+                "items": {
+                  "$ref": "#/$defs/ComponentUsed"
+                },
+                "title": "Components Used",
+                "type": "array"
+              }
+            },
+            "required": [
+              "index",
+              "raw_text",
+              "resolved_id",
+              "name",
+              "source",
+              "provenance",
+              "grams",
+              "fraction_applied",
+              "macros",
+              "micros",
+              "micro_coverage",
+              "confidence",
+              "components_used"
+            ],
+            "title": "ResolvedEntry",
+            "type": "object"
+          },
+          "Severity": {
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "ToolErrorItem": {
+            "additionalProperties": false,
+            "description": "One non-fatal problem, reported alongside a successful result.\n\nUsed for the partial-degradation class: the call succeeded, `degraded` is true, and\nthis list says which source failed and whether retrying could help.",
+            "properties": {
+              "source": {
+                "description": "Which data source produced the failure.",
+                "title": "Source",
+                "type": "string"
+              },
+              "code": {
+                "description": "Stable machine-readable code.",
+                "title": "Code",
+                "type": "string"
+              },
+              "message": {
+                "description": "Human-readable detail.",
+                "title": "Message",
+                "type": "string"
+              },
+              "retryable": {
+                "description": "Whether an identical retry could succeed.",
+                "title": "Retryable",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "code",
+              "message",
+              "retryable"
+            ],
+            "title": "ToolErrorItem",
+            "type": "object"
+          },
+          "UnresolvedEntry": {
+            "additionalProperties": false,
+            "description": "Рядок, який туліс свідомо не розв'язав, з причиною і кандидатами.",
+            "properties": {
+              "index": {
+                "description": "Zero-based position of the source line in the request `entries` array.",
+                "minimum": 0,
+                "title": "Index",
+                "type": "integer"
+              },
+              "raw_text": {
+                "description": "Verbatim source line, so the caller can quote it back to the human.",
+                "title": "Raw Text",
+                "type": "string"
+              },
+              "reason": {
+                "$ref": "#/$defs/UnresolvedReason",
+                "description": "Why this single line was not resolved. A row-level property: the remaining lines resolve normally and the call still succeeds."
+              },
+              "candidates": {
+                "description": "Ranked alternatives instead of a guess; empty when nothing plausible was found.",
+                "items": {
+                  "$ref": "#/$defs/Candidate"
+                },
+                "title": "Candidates",
+                "type": "array"
+              }
+            },
+            "required": [
+              "index",
+              "raw_text",
+              "reason",
+              "candidates"
+            ],
+            "title": "UnresolvedEntry",
+            "type": "object"
+          },
+          "UnresolvedReason": {
+            "description": "Чому саме ЦЕЙ рядок не розв'язався — властивість рядка, не збій виклику.\n\n`PORTION_UNKNOWN` тут четвертим значенням свідомо: одиниця тексту («жменя кеш'ю»)\nвідсутня в portion_table і не виводиться. Якби це валило виклик, одна незнайома\nодиниця знищувала б вердикт дня, а коди рівня записів змішалися б з кодами рівня\nвиклику в одному списку.",
+            "enum": [
+              "NO_MATCH",
+              "BELOW_MIN_CONFIDENCE",
+              "AMBIGUOUS_MULTI_MATCH",
+              "PORTION_UNKNOWN"
+            ],
+            "title": "UnresolvedReason",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Повний результат розв'язання дня — і носій усіх трьох класів результату.\n\nУспіх, часткова деградація (`degraded=True` + непорожній `errors[]`) і порожній\nуспіх (`unresolved[]` з причиною) — це той самий тип, тому викликач відрізняє їх\nполями, а не вгадуванням за формою відповіді.",
+        "properties": {
+          "entries": {
+            "description": "Successfully resolved entries, in request order.",
+            "items": {
+              "$ref": "#/$defs/ResolvedEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "unresolved": {
+            "description": "Entries deliberately left unresolved, each with a reason and ranked candidates.",
+            "items": {
+              "$ref": "#/$defs/UnresolvedEntry"
+            },
+            "title": "Unresolved",
+            "type": "array"
+          },
+          "warnings": {
+            "description": "Entry-level checks that fired on resolved entries.",
+            "items": {
+              "$ref": "#/$defs/ResolveWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "coverage": {
+            "description": "Share of requested entries that resolved. Lowered by a missing component, so a degraded call cannot report full coverage.",
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Coverage",
+            "type": "number"
+          },
+          "degraded": {
+            "description": "True when the call succeeded but a source failed; `errors` is then non-empty. Never signalled by zeros.",
+            "title": "Degraded",
+            "type": "boolean"
+          },
+          "errors": {
+            "description": "Non-fatal source failures behind `degraded`. Call-level failures are returned as an MCP tool error instead, never here.",
+            "items": {
+              "$ref": "#/$defs/ToolErrorItem"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "persisted": {
+            "description": "Whether day ledger rows were actually written.",
+            "title": "Persisted",
+            "type": "boolean"
+          },
+          "catalog_version": {
+            "description": "Version of the office catalog that produced the matches; empty string when no catalog was loaded.",
+            "title": "Catalog Version",
+            "type": "string"
+          },
+          "reference_dates": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per-source data vintage, source key to ISO date, e.g. {'usda_sr_legacy': '2018-04'}. Answers 'how old is this number' without a second call.",
+            "title": "Reference Dates",
+            "type": "object"
+          }
+        },
+        "required": [
+          "entries",
+          "unresolved",
+          "warnings",
+          "coverage",
+          "degraded",
+          "errors",
+          "persisted",
+          "catalog_version",
+          "reference_dates"
+        ],
+        "title": "ResolveFoodEntriesResult",
+        "type": "object"
+      }
+    }
+  }
+}

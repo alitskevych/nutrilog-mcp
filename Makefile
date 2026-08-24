@@ -19,6 +19,9 @@ read-day:                     ## stage one: gather the day's inputs from the vau
 capture-obsidian:             ## re-capture the Obsidian contract artifacts from the live connection
 	uv run python -m agent.capture_contract
 
+gen-docs:                     ## regenerate docs/tools.md from the running custom server
+	uv run python -m agent.gen_tools_doc
+
 test:
 	uv run pytest -q
 
@@ -41,4 +44,4 @@ data-refetch:                 ## same, but re-download from NCBI and USDA first
 whoop-verify:                 ## diff a fresh real export against the committed schema manifest
 	uv run python data/whoop/capture_schema.py --verify --from $(EXPORT)
 
-# reset-state / demo / gen-docs / record-fixtures land with T32, T14 and T29.
+# reset-state / demo / record-fixtures land with T32 and T29.
