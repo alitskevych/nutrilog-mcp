@@ -1,0 +1,206 @@
+# The claims this repository makes about itself, each paired with the command that settles it.
+#
+# `make verify` runs every `command` here, captures what it printed, and regenerates
+# `docs/EVIDENCE.md` from the result. It exits non-zero if any claim stops holding, so this
+# file is a test suite for the prose in the same way `tests/` is one for the code.
+#
+# Fields
+#   id             stable slug; `make verify` can run one row with `--only <id>`
+#   claim          the sentence being checked, as a reader would state it
+#   source         which document asserts it — so a failure names the prose to fix
+#   command        run verbatim, through a shell, from the repository root
+#   requires       connections the row needs: "obsidian", "nutrilog", or omitted for neither
+#   expect_exit    expected exit code, default 0 — a failure row expects its own code
+#   must_match     regexes the output must contain
+#   must_not_match regexes the output must not contain
+#   filter         show only lines matching this regex (the check still sees all of it)
+#   lines / keep   how much to show when there is no filter: N lines from "head" or "tail"
+#   note           extra context printed above the command
+#
+# A row that needs a connection which is down is recorded as "not captured" rather than
+# dropped: a row that disappears when it cannot run looks exactly like a row that passed.
+
+# ── The tool set ────────────────────────────────────────────────────────────────────────
+
+[[claim]]
+id = "four-tools-with-output-schemas"
+claim = "The custom server exposes four tools — one more than the required three — and every one of them declares an output schema."
+source = "`README.md`, `docs/tools.md`, `DESIGN_RATIONALE.md`"
+command = "uv run python -m server --list-tools"
+filter = '^  "(name|outputSchema)"'
+must_match = [
+  '"name": "resolve_food_entries"',
+  '"name": "evaluate_daily_energy_model"',
+  '"name": "check_supplement_stack"',
+  '"name": "plan_gap_closing_intake"',
+]
+note = "`--list-tools` introspects the exact tool set the running process would expose, without binding a port — so this row needs nothing running."
+
+[[claim]]
+id = "tools-doc-cannot-drift"
+claim = "`docs/tools.md` cannot disagree with the server: its four machine-readable rows are generated from `tools/list`, and a test holds the committed document against the schemas actually served."
+source = "`docs/tools.md` header, `TASKS.md` T14"
+command = "uv run pytest tests/test_tools_doc.py -q"
+must_match = ['\d+ passed']
+must_not_match = ['\d+ (failed|error)']
+
+[[claim]]
+id = "macros-computed-not-stored"
+claim = "Catalog dishes store no macronutrients: every number is computed from components through the committed USDA subset, so a dish cannot carry a figure nothing derives."
+source = "`DESIGN_RATIONALE.md`, `docs/tools.md` — `resolve_food_entries`"
+command = "uv run pytest tests/test_no_stored_macros.py -q"
+must_match = ['\d+ passed']
+must_not_match = ['\d+ (failed|error)']
+
+[[claim]]
+id = "no-demo-only-branches"
+claim = "No tool has a branch that exists only for the demonstration: the code path shown at the defence is the only code path there is."
+source = "`DESIGN_RATIONALE.md`, `agent/demo.py` docstring"
+command = "uv run pytest tests/test_no_demo_branches.py -q"
+must_match = ['\d+ passed']
+must_not_match = ['\d+ (failed|error)']
+
+# ── The datasets ────────────────────────────────────────────────────────────────────────
+
+[[claim]]
+id = "catalog-internally-consistent"
+claim = "Every component of every catalog dish resolves, and the dishes whose published claim differs from the computed value by more than 15% are named rather than quietly corrected."
+source = "`DESIGN_RATIONALE.md`, `docs/tools.md` — `CLAIMED_VS_COMPUTED_DELTA`"
+command = "uv run python data/validate_catalog.py"
+must_match = ['catalog is internally consistent and every component resolves']
+lines = 6
+
+[[claim]]
+id = "all-violation-codes-have-input"
+claim = "All six violation codes of `check_supplement_stack` fire on the committed demo stack — including the basis trap, where 800 mcg of folic acid is under its own limit and over it once expressed as DFE."
+source = "`docs/tools.md` — `check_supplement_stack`, `DEFENCE.md` point 8"
+command = "uv run python data/validate_supplement_stack.py"
+must_match = ['6 of 6 violation codes have input']
+lines = 8
+
+[[claim]]
+id = "protein-floor-is-computed"
+claim = "The energy model's protein floor is a computation over the profile, not a stored number: the contract example in `docs/tools.md` reproduces exactly, and an intake below the floor raises `PROTEIN_FLOOR_BREACH`."
+source = "`docs/tools.md` — `evaluate_daily_energy_model`"
+command = "uv run pytest tests/test_tool_behaviour.py -k reproduces_the_contract_example -v"
+must_match = ['test_reconciled_is_the_default_and_reproduces_the_contract_example PASSED']
+must_not_match = ['\d+ (failed|error)']
+lines = 6
+
+# ── The approved connection ─────────────────────────────────────────────────────────────
+
+[[claim]]
+id = "obsidian-contract-pinned-to-the-wire"
+claim = "Every statement in `docs/obsidian_contract.md` is checked against the raw JSON-RPC captured from the live plugin, not against its documentation."
+source = "`docs/obsidian_contract.md`, `TASKS.md` T10"
+command = "uv run pytest tests/test_obsidian_contract.py -q"
+must_match = ['\d+ passed']
+must_not_match = ['\d+ (failed|error)']
+
+[[claim]]
+id = "verdict-write-is-idempotent"
+claim = "Writing the verdict twice changes the note once: the write replaces one section rather than the note, and the second pass is a no-op."
+source = "`README.md`, `docs/obsidian_contract.md` — side effects"
+command = "uv run pytest tests/test_idempotent_write.py -q"
+must_match = ['\d+ passed']
+must_not_match = ['\d+ (failed|error)']
+
+# ── Failure behaviour ───────────────────────────────────────────────────────────────────
+
+[[claim]]
+id = "every-failure-class-has-its-own-exit-code"
+claim = "Every failure class carries its own exit code, every documented class states how to provoke it, and no class is silently absorbed by another."
+source = "`docs/errors.md`, `TASKS.md` T11"
+command = "uv run pytest tests/test_failures.py -q"
+must_match = ['\d+ passed']
+must_not_match = ['\d+ (failed|error)']
+
+# ── The repository as submitted ─────────────────────────────────────────────────────────
+
+[[claim]]
+id = "suite-needs-no-server-vault-or-key"
+claim = "The whole test suite runs green in a fresh clone with no server running, no vault open and no API key."
+source = "`Makefile` (`make test`), `README.md`"
+command = "uv run pytest -q"
+must_match = ['\d+ passed']
+must_not_match = ['\d+ (failed|error)']
+lines = 6
+
+[[claim]]
+id = "no-secret-in-tree-or-history"
+claim = "No credential is committed: 37 checks over the ignore rules, the tracked files and the entire git history, run as part of every `make test`."
+source = "`README.md`, `TASKS.md` T47"
+command = "uv run pytest tests/test_no_secrets.py -q"
+must_match = ['37 passed']
+must_not_match = ['\d+ (failed|error)']
+
+[[claim]]
+id = "key-bearing-paths-are-ignored"
+claim = "The three paths that can carry a credential — `.env`, the plugin's self-signed certificate, and the plugin's own settings directory where it stores the API key — are all ignored."
+source = "`.gitignore`, `README.md`, `TASKS.md` T47"
+command = "git check-ignore -v .env certs/obsidian-local-rest-api.crt demo-vault/.obsidian/app.json"
+must_match = ['\.env', 'certs/', 'demo-vault/\.obsidian']
+note = "`git check-ignore` exits 0 only when it has a rule for **every** path it was given, so the exit code is the assertion."
+
+# ── Both connections, live ──────────────────────────────────────────────────────────────
+
+[[claim]]
+id = "both-connections-discovered"
+claim = "The agent discovers both MCP connections — the approved Obsidian server at 16 tools, none declaring an output schema, and the custom server at 4, every one declaring one — and reports the protocol revision it negotiated with each."
+source = "`README.md`, `DEFENCE.md` segment 1, `DESIGN_RATIONALE.md`"
+requires = ["obsidian", "nutrilog"]
+command = "make doctor"
+filter = '^\[|^summary|^ {9}(tools|endpoint|revision|custom server)'
+must_match = [
+  '2/2 MCP connections up',
+  'Obsidian — Local REST API with MCP',
+  'nutrilog-mcp — custom server',
+  '16, 0 with an output schema',
+  '4, 4 with an output schema',
+]
+note = "The custom server is already listening when this runs — it is started by `make server` in its own terminal, not spawned by the agent."
+
+[[claim]]
+id = "corrupted-key-aborts-cleanly"
+claim = "A corrupted Obsidian API key aborts the run with a typed error and exit code 10 — not a traceback, and not a partial verdict."
+source = "`docs/errors.md`, `DEFENCE.md` segment 4"
+requires = ["obsidian"]
+command = "OBSIDIAN_API_KEY=deadbeef uv run python -m agent --date 2026-08-23"
+expect_exit = 10
+must_match = ['OBSIDIAN_UNAUTHORISED', 'no verdict was written to any note']
+must_not_match = ['Traceback']
+
+[[claim]]
+id = "missing-note-is-its-own-failure"
+claim = "Asking for a day whose note does not exist is exit 11, and the message separates a missing input from a day with nothing logged — the two are not the same answer."
+source = "`docs/errors.md`, `DEFENCE.md` segment 5"
+requires = ["obsidian"]
+command = "uv run python -m agent --date 2026-01-15"
+expect_exit = 11
+must_match = ['OBSIDIAN_NOTE_NOT_FOUND', 'an empty note is a real answer']
+must_not_match = ['Traceback']
+
+[[claim]]
+id = "incomplete-profile-is-refused"
+claim = "A profile missing `height_cm` is refused at the schema boundary with exit 21: the tool declines the call rather than averaging a number it was never given."
+source = "`docs/errors.md` — `PROFILE_INCOMPLETE`, `DEFENCE.md` segment 5"
+requires = ["obsidian", "nutrilog"]
+command = "uv run python -m agent --date 2026-08-24 --profile-note profile-incomplete.md --dry-run"
+expect_exit = 21
+must_match = ['profile.height_cm', 'Field required']
+must_not_match = ['Traceback']
+note = "`profile-incomplete.md` exists so this can be forced without editing a note mid-demonstration."
+
+[[claim]]
+id = "one-value-traced-end-to-end"
+claim = "One value, traced the whole way: `weight_kg: 78` in `profile.md` becomes the argument `profile.weight_kg`, then the floor 1.8 × 78 = 140 g, then the flag `PROTEIN_FLOOR_BREACH`, then one line of the verdict — and `--dry-run` shows the diff without writing it."
+source = "`DEFENCE.md` — the 45-second trace, `TASKS.md` T46"
+requires = ["obsidian", "nutrilog"]
+command = "make agent-dry DAY=2026-08-23"
+must_match = [
+  'PROTEIN_FLOOR_BREACH: 69\.4 г = 0\.89 г/кг, поріг 1\.8 г/кг \(140 г при 78 кг\)',
+  '--dry-run: nothing was written',
+]
+# Filtered rather than tailed: the tail of this run is the plan, and an excerpt that omits
+# the one line the claim is about proves nothing to a reader skimming the table.
+filter = 'PROTEIN_FLOOR_BREACH|> Вердикт \(version|dry-run: nothing'

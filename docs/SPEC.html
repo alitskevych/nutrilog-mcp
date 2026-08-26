@@ -427,7 +427,7 @@ dl{margin:0}
   <div class="shead"><div class="snum">§ 03</div><h2>Архітектура і межі</h2></div>
 
   <div class="callout ok">
-    <div class="ctitle">Це вже не план, а дерево — 97 відслідковуваних файлів на 24.08</div>
+    <div class="ctitle">Це вже не план, а дерево — 104 відслідковувані файли на 26.08</div>
     <p>Розділ був списком того, що <em>мало</em> з'явитись, і розійшовся з реальністю в шести місцях (<code>off_client.py</code>, <code>transport.py</code>, <code>agent/prompts/</code>, <code>--assume-no</code>, чотири неіснуючі тести, <code>record-fixtures</code>). Нижче — те, що справді комітиться; чого немає, названо прямо в кінці.</p>
   </div>
   <pre class="tree">
@@ -447,7 +447,9 @@ nutrilog-mcp/
 │   ├── obsidian_raw_tools_list.json   16 туліс, 0 з outputSchema — Authorization вирізано
 │   ├── obsidian_raw_call_read.json    сира пара JSON-RPC: vault_read
 │   ├── obsidian_raw_call_write.json   сира пара JSON-RPC: vault_patch
-│   └── errors.md                  таблиця кодів × клас (збій / деградація / порожній успіх)
+│   ├── errors.md                  таблиця кодів × клас (збій / деградація / порожній успіх)
+│   ├── EVIDENCE.md                ГЕНЕРУЄТЬСЯ: `make verify` — твердження × команда × вивід
+│   └── evidence_claims.toml       самі твердження для генератора (не генеруються)
 ├── server/                        ← окремий процес, слухає ще до того, як існує агент
 │   ├── __main__.py                uvicorn :8931, stateless_http, --list-tools
 │   ├── tools/                     resolve_food · energy_model · supplements · planner
@@ -457,7 +459,7 @@ nutrilog-mcp/
 │   └── ledger.py                  SQLite: aliases (пишеться), day_entries (лише з persist)
 ├── agent/
 │   ├── __main__.py                --doctor/--list-tools · --date · --read-day · --dry-run
-│   │                              · --verbose · --profile-note
+│   │                              · --verbose · --confirm · --profile-note
 │   ├── connections.py             клієнт обох конекцій; negotiate_auto, HttpTrace
 │   ├── graph.py                   7 вузлів, 6 умовних переходів, ліміти 2 і 2
 │   ├── run.py                     read → graph → write, кожен етап зі своїм фейлом
@@ -469,7 +471,8 @@ nutrilog-mcp/
 │   ├── reset_state.py             pristine → demo-vault, знести ledger
 │   ├── demo.py                    скриптований прогін механіки (НЕ агентний флоу)
 │   ├── capture_contract.py        сирі пари JSON-RPC → docs/obsidian_raw_*.json
-│   └── gen_tools_doc.py           docs/tools.md із живого сервера
+│   ├── gen_tools_doc.py           docs/tools.md із живого сервера
+│   └── verify.py                  docs/EVIDENCE.md: кожне твердження прогнане як команда
 │   (конфіг-файла MCP НЕМА: усе з env, тому пастка «закомітили конфіг» неможлива)
 ├── data/                          усе похідне ЗАКОМІЧЕНЕ — `make data` не крок установки
 │   ├── nih_dri_ul.json            792 рядки зі скрейпера NASEM Appendix J, провенанс × 3
@@ -489,9 +492,9 @@ nutrilog-mcp/
 │   ├── profile.md  pantry.md  supplements.md  profile-incomplete.md
 │   ├── daily/ 2026-08-22.md  2026-08-23.md  2026-08-24.md   (з порожнім `## Вердикт`)
 │   └── pristine/                  еталон, з якого відновлює `make reset-state`
-├── tests/                         14 файлів, 273 тести, не потребують ні сервера, ні vault
+├── tests/                         18 файлів, 299 тестів, не потребують ні сервера, ні vault
 ├── .env.example                   тільки плейсхолдери; SSL_CERT_FILE, ключі, порти
-├── Makefile                       help (дефолт) · server · agent · doctor · reset-state · demo
+├── Makefile                       help (дефолт) · server · agent · doctor · reset-state · demo · verify
 └── uv.lock                        піни колес Python (НЕ плагіна — той пінить README)
   </pre>
 

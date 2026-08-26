@@ -8,7 +8,7 @@
 # to make, not to the agent, and make quietly does nothing. That is why the variants exist as
 # their own targets, and why anything rarer goes through `uv run python -m agent …` directly.
 .DEFAULT_GOAL := help
-.PHONY: help server agent agent-dry agent-verbose doctor list-tools read-day capture-obsidian gen-docs reset-state demo demo-dry secret-sweep test data data-refetch whoop-verify
+.PHONY: help server agent agent-dry agent-verbose doctor list-tools read-day capture-obsidian gen-docs reset-state demo demo-dry secret-sweep test data data-refetch whoop-verify verify
 
 help:                         ## this list
 	@grep -hE '^[a-z-]+:.*?##' $(MAKEFILE_LIST) \
@@ -48,6 +48,9 @@ gen-docs:                     ## regenerate docs/tools.md from the running custo
 
 test:                         ## the whole suite; needs no server, no vault and no keys
 	uv run pytest -q
+
+verify:                       ## run every documented claim as a command; rewrites docs/EVIDENCE.md
+	uv run python -m agent.verify
 
 data:                         ## rebuild every derived dataset from its primary source
 	uv run --group scrape python data/scrape_nasem_appj.py
