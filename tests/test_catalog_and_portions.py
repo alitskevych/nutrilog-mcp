@@ -175,3 +175,85 @@ def test_ukrainian_portion_words_map_to_canonical_units(portions: dict) -> None:
     canonical = set(portions["generic"]) | {u for entries in portions["food_specific"].values() for u in (e["unit"] for e in entries)}
     for word, unit in aliases.items():
         assert unit in canonical, f"{word} maps to {unit}, which no layer can resolve"
+
+
+# ─── where the grams came from ───────────────────────────────────────────────────
+#
+# The catalog used to state its gram provenance once, in meta: "weighed on a kitchen scale".
+# That was true of all twelve dishes at the time and became false the moment four arrived by
+# estimation from the caterer's published ingredient order instead. The numbers look
+# identical either way, so the file has to say which per dish — and something has to hold it
+# to that, or the next batch lands unmarked.
+
+MACRO_KEYS = {"kcal": "kcal", "protein_g": "protein_g", "fat_g": "fat_g", "carb_g": "carb_g"}
+DELTA_THRESHOLD_PCT = 15.0
+
+
+@pytest.fixture(scope="module")
+def dishes() -> list[dict]:
+    return json.loads(CATALOG.read_text(encoding="utf-8"))["dishes"]
+
+
+def test_every_dish_declares_where_its_grams_came_from(dishes: list[dict]) -> None:
+    for dish in dishes:
+        assert dish.get("grams_source"), f"{dish['id']} does not say how its grams were obtained"
+
+
+def test_grams_source_names_one_of_the_two_known_routes(dishes: list[dict]) -> None:
+    """Free text with a fixed opening: readable, and still machine-countable."""
+    for dish in dishes:
+        assert dish["grams_source"].startswith(("weighed", "estimated")), (
+            f"{dish['id']}: grams_source opens with neither 'weighed' nor 'estimated'"
+        )
+
+
+def test_both_provenances_are_actually_present(dishes: list[dict]) -> None:
+    """If one route empties out, the distinction has stopped earning its keep — say so."""
+    opens = [dish["grams_source"].split()[0] for dish in dishes]
+    assert "weighed" in opens and "estimated" in opens
+
+
+def test_a_substitution_is_declared_wherever_the_subset_lacks_the_ingredient(dishes: list[dict]) -> None:
+    """A stand-in fdc_id is invisible in the numbers, so it has to be visible in the file.
+
+    Every estimated dish here maps sunflower oil onto `Oil, olive` because the 61-food subset
+    holds no sunflower oil. Calorically identical, and not the same fat.
+    """
+    for dish in dishes:
+        if dish["grams_source"].startswith("estimated"):
+            assert dish.get("substitutions"), f"{dish['id']} is estimated but declares no substitution"
+        for note in dish.get("substitutions") or []:
+            assert len(note) > 40, f"{dish['id']}: a substitution note this short explains nothing"
+
+
+def _computed_kcal(dish: dict, foods: dict) -> float:
+    total = 0.0
+    for component in dish["components"]:
+        food = foods[component["usda_fdc_id"]]
+        entry = food["nutrients"].get("kcal")
+        if entry is not None:
+            total += entry["amount_per_100g"] * component["grams"] / 100.0
+    return total
+
+
+def test_estimated_grams_still_agree_with_the_published_claim(dishes: list[dict]) -> None:
+    """The only external check these estimates have, so it is worth failing on.
+
+    An estimated dish whose computed kcal drifts past the same 15% the tool warns at means
+    either the estimate is wrong or the caterer is, and from here the two are
+    indistinguishable — which is the honest reason to stop and look rather than ship it.
+    Two candidate dishes were dropped for exactly this: the subset has no full-fat smetana
+    and its cottage cheese is 11 g protein per 100 g against the 13.7 the dish declares.
+    """
+    foods = {f["fdc_id"]: f for f in json.loads(SUBSET.read_text(encoding="utf-8"))["foods"]}
+    checked = 0
+    for dish in dishes:
+        claimed = (dish.get("macros_claimed") or {}).get("kcal")
+        if not claimed or not dish["grams_source"].startswith("estimated"):
+            continue
+        delta = (_computed_kcal(dish, foods) - claimed) / claimed * 100.0
+        assert abs(delta) <= DELTA_THRESHOLD_PCT, (
+            f"{dish['id']}: estimated grams put computed kcal {delta:+.1f}% off the published claim"
+        )
+        checked += 1
+    assert checked, "no estimated dish carries a claim, so nothing checks the estimates at all"

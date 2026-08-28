@@ -60,6 +60,12 @@ def main() -> int:
         if dish["serving_g"] != declared:
             problems.append(f"{dish['id']}: serving_g {dish['serving_g']} != sum of components {declared}")
 
+        # Provenance is per dish, not per file. It used to be stated once in meta — "weighed on a
+        # kitchen scale" — which quietly became false as soon as a dish arrived by estimation
+        # instead. A reader cannot tell the two apart from the numbers, so the file has to say.
+        if not dish.get("grams_source"):
+            problems.append(f"{dish['id']}: no grams_source — how were these grams obtained?")
+
         claimed = dish.get("macros_claimed")
         delta = None
         if claimed and claimed.get("kcal"):
@@ -80,6 +86,19 @@ def main() -> int:
     print()
     print(f"dishes: {len(rows)}  with a published claim: {sum(1 for r in rows if r[4])}  "
           f"exceeding the {DELTA_THRESHOLD_PCT:.0f}% threshold: {fires}")
+
+    # Matched on the opening word, not a substring: "not weighed" contains "weighed", and the
+    # first version of this line duly reported all sixteen dishes as weighed.
+    weighed = sum(1 for d in catalog["dishes"] if (d.get("grams_source") or "").startswith("weighed"))
+    estimated = sum(1 for d in catalog["dishes"] if (d.get("grams_source") or "").startswith("estimated"))
+    if weighed + estimated != len(catalog["dishes"]):
+        problems.append(
+            f"grams_source on {len(catalog['dishes']) - weighed - estimated} dish(es) opens with neither "
+            "'weighed' nor 'estimated' — the two provenances this catalog knows about"
+        )
+    substituted = sum(1 for d in catalog["dishes"] if d.get("substitutions"))
+    print(f"grams weighed: {weighed}  estimated: {estimated}  "
+          f"dishes carrying a declared substitution: {substituted}")
 
     if fires == 0:
         problems.append(

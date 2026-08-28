@@ -1,25 +1,27 @@
 {
-  "catalog_version": "2026-08-24",
+  "catalog_version": "2026-08-28",
   "meta": {
     "what_this_is": "A project-derived table of composed dishes served by the office caterer. Composition only — never stored macros.",
     "derivation_method": [
       "The caterer publishes a weekly menu with dish names and, for some dishes, a kcal/macro line.",
       "Component identity comes from the published menu text and from the dishes as served.",
-      "Component grams were obtained by weighing a served portion on a kitchen scale (single weighing per dish, rounded to 5 g).",
+      "Component grams come by one of two routes, and every dish says which in its own grams_source: weighed on a kitchen scale (single weighing, rounded to 5 g), or estimated from the published ingredient order and portion size. Stating the method once for the whole file stopped being true the moment a dish arrived by the other route.",
       "Every component is bound to a USDA SR Legacy fdc_id present in data/usda_sr_legacy/subset.json — no free-text ingredients.",
+      "Where the subset holds no entry for a named ingredient, the standing-in fdc_id is declared in the dish's substitutions[].",
       "macros_claimed is transcribed verbatim from the caterer's menu where they publish one, and is null otherwise."
     ],
     "why_no_stored_macros": "Macros are always computed from components[] at call time. macros_claimed is the input to exactly one check (CLAIMED_VS_COMPUTED_DELTA) and is never an answer path — otherwise this file would be a lookup table of demo answers.",
-    "grams_confidence": "single weighing, rounded to 5 g; treat component grams as +/-10% and serving_g as the sum of those",
-    "wider_than_the_demo_days": "12 dishes are catalogued; the three demo days between them reference fewer. At least one dish eaten on a demo day is deliberately ABSENT from this catalog so the fallback to usda_local is visible rather than asserted.",
+    "grams_confidence": "weighed dishes: single weighing, rounded to 5 g; treat component grams as +/-10%. estimated dishes: no weighing at all — the grams are a reading of the ingredient order against the portion size, and they are the least trustworthy numbers in this file. serving_g is the sum in both cases.",
+    "wider_than_the_demo_days": "16 dishes are catalogued; the three demo days between them reference fewer. At least one dish eaten on a demo day is deliberately ABSENT from this catalog so the fallback to usda_local is visible rather than asserted.",
     "deliberately_absent_examples": [
       "борщ",
       "вареники з картоплею",
       "сирна запіканка"
     ],
     "component_roles": "protein | carb | fat | veg | sauce | dairy — the vocabulary exclude_component_roles filters on",
-    "dish_count": 12,
-    "claimed_vs_computed": "3 of 12 dishes carry a published claim. office:0142 is under-declared by ~21% against its own composition, which is what gives CLAIMED_VS_COMPUTED_DELTA something real to fire on. The delta is not a defect in either number: menu lines routinely omit cooking fat, and that is exactly the discrepancy the check exists to surface."
+    "dish_count": 16,
+    "claimed_vs_computed": "3 of 12 dishes carry a published claim. office:0142 is under-declared by ~21% against its own composition, which is what gives CLAIMED_VS_COMPUTED_DELTA something real to fire on. The delta is not a defect in either number: menu lines routinely omit cooking fat, and that is exactly the discrepancy the check exists to surface.",
+    "what_could_not_be_catalogued": "Two dishes from the same menu dump were attempted and dropped, because the subset cannot represent them and inflating a component until the numbers fit would be fitting, not measuring. «Салат з огірків та помідорів зі сметаною» needs full-fat smetana and the subset holds only reduced-fat sour cream, which puts the computed figure 44% under the claim. «Безлактозний кисломолочний сир з медом» declares 13.7 g protein per 100 g and the subset's cottage cheese carries 11, a 24% shortfall that is the dish's whole point. A 61-food subset is the binding constraint on this catalog, not the menu."
   },
   "dishes": [
     {
@@ -59,7 +61,8 @@
           "role": "veg"
         }
       ],
-      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24"
+      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24",
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0143",
@@ -92,7 +95,8 @@
           "grams": 20,
           "role": "veg"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0144",
@@ -136,7 +140,8 @@
           "role": "fat"
         }
       ],
-      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24"
+      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24",
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0145",
@@ -174,7 +179,8 @@
           "grams": 8,
           "role": "fat"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0146",
@@ -212,7 +218,8 @@
           "grams": 10,
           "role": "sauce"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0147",
@@ -251,7 +258,8 @@
           "role": "dairy"
         }
       ],
-      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24"
+      "macros_claimed_source": "caterer weekly menu, transcribed verbatim 2026-08-24",
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0148",
@@ -280,7 +288,8 @@
           "grams": 90,
           "role": "veg"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0149",
@@ -318,7 +327,8 @@
           "grams": 6,
           "role": "fat"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0150",
@@ -351,7 +361,8 @@
           "grams": 25,
           "role": "dairy"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0151",
@@ -384,7 +395,8 @@
           "grams": 7,
           "role": "fat"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0152",
@@ -412,7 +424,8 @@
           "grams": 15,
           "role": "carb"
         }
-      ]
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
     },
     {
       "id": "office:0153",
@@ -445,6 +458,156 @@
           "grams": 10,
           "role": "sauce"
         }
+      ],
+      "grams_source": "weighed on a kitchen scale, single weighing per dish, rounded to 5 g"
+    },
+    {
+      "id": "office:0154",
+      "name": "Морква по-корейськи",
+      "aliases": [
+        "морква по-корейськи",
+        "корейська морква",
+        "морква корейська"
+      ],
+      "serving_g": 150,
+      "macros_claimed": {
+        "kcal": 187.48,
+        "protein_g": 1.65,
+        "fat_g": 12.33,
+        "carb_g": 16.05
+      },
+      "components": [
+        {
+          "usda_fdc_id": 170393,
+          "grams": 130,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 15,
+          "role": "fat"
+        },
+        {
+          "usda_fdc_id": 169230,
+          "grams": 5,
+          "role": "veg"
+        }
+      ],
+      "macros_claimed_source": "caterer menu dump, transcribed verbatim 2026-08-28",
+      "grams_source": "estimated from the caterer's published ingredient order and portion size — not weighed; see meta.derivation_method",
+      "substitutions": [
+        "Oil, olive (171413) stands in for the sunflower oil the published composition names: the subset holds no sunflower oil. Both are ~100% fat at ~884 kcal/100 g, so the four macro figures are unaffected; the vitamin E and fatty-acid profile is not this dish's."
+      ]
+    },
+    {
+      "id": "office:0155",
+      "name": "Салат з огірків та помідорів з олією",
+      "aliases": [
+        "салат з огірків та помідорів з олією",
+        "огірки з помідорами з олією",
+        "овочевий салат з олією"
+      ],
+      "serving_g": 200,
+      "macros_claimed": {
+        "kcal": 304.92,
+        "protein_g": 4.44,
+        "fat_g": 30.17,
+        "carb_g": 6.55
+      },
+      "components": [
+        {
+          "usda_fdc_id": 168409,
+          "grams": 85,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170457,
+          "grams": 85,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 30,
+          "role": "fat"
+        }
+      ],
+      "macros_claimed_source": "caterer menu dump, transcribed verbatim 2026-08-28",
+      "grams_source": "estimated from the caterer's published ingredient order and portion size — not weighed; see meta.derivation_method. The oil grams are apportioned from the caterer's published fat figure — the only observation available about how much oil the dish carries. The delta therefore tests the rest of the composition, not the oil.",
+      "substitutions": [
+        "Oil, olive (171413) stands in for the sunflower oil the published composition names: the subset holds no sunflower oil. Both are ~100% fat at ~884 kcal/100 g, so the four macro figures are unaffected; the vitamin E and fatty-acid profile is not this dish's."
+      ]
+    },
+    {
+      "id": "office:0156",
+      "name": "Салат по-грузинськи з горіховим соусом",
+      "aliases": [
+        "салат по-грузинськи",
+        "грузинський салат",
+        "салат з горіховим соусом"
+      ],
+      "serving_g": 200,
+      "macros_claimed": {
+        "kcal": 223.19,
+        "protein_g": 4.17,
+        "fat_g": 20.02,
+        "carb_g": 7.71
+      },
+      "components": [
+        {
+          "usda_fdc_id": 168409,
+          "grams": 79,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170457,
+          "grams": 79,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 170187,
+          "grams": 18,
+          "role": "fat"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 7,
+          "role": "fat"
+        },
+        {
+          "usda_fdc_id": 170000,
+          "grams": 17,
+          "role": "veg"
+        }
+      ],
+      "macros_claimed_source": "caterer menu dump, transcribed verbatim 2026-08-28",
+      "grams_source": "estimated from the caterer's published ingredient order and portion size — not weighed; see meta.derivation_method. The walnut and oil split is apportioned from the caterer's published fat figure.",
+      "substitutions": [
+        "Oil, olive (171413) stands in for the sunflower oil the published composition names: the subset holds no sunflower oil. Both are ~100% fat at ~884 kcal/100 g, so the four macro figures are unaffected; the vitamin E and fatty-acid profile is not this dish's."
+      ]
+    },
+    {
+      "id": "office:0157",
+      "name": "Салат із помідорів з олією",
+      "aliases": [
+        "салат із помідорів з олією",
+        "помідори з олією"
+      ],
+      "serving_g": 200,
+      "components": [
+        {
+          "usda_fdc_id": 170457,
+          "grams": 180,
+          "role": "veg"
+        },
+        {
+          "usda_fdc_id": 171413,
+          "grams": 20,
+          "role": "fat"
+        }
+      ],
+      "grams_source": "estimated from the caterer's published ingredient order and portion size — not weighed; see meta.derivation_method No claim is published for this dish, so nothing external checks these grams — the ingredient order and the 200 g portion are all there is.",
+      "substitutions": [
+        "Oil, olive (171413) stands in for the sunflower oil the published composition names: the subset holds no sunflower oil. Both are ~100% fat at ~884 kcal/100 g, so the four macro figures are unaffected; the vitamin E and fatty-acid profile is not this dish's."
       ]
     }
   ]

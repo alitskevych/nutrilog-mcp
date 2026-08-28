@@ -17,7 +17,7 @@ the previous one. Run `make verify` a second time and it converges.
 
 | | |
 |---|---|
-| Generated at | 2026-08-28T12:35:39+00:00 |
+| Generated at | 2026-08-28T12:53:47+00:00 |
 | Claims | 18 |
 | Passed | 18 |
 | Failed | 0 |
@@ -140,14 +140,14 @@ Output — in full, exit code `0`:
 uv run python data/validate_catalog.py
 ```
 
-Output — last 6 lines of 16, exit code `0`:
+Output — last 6 lines of 21, exit code `0`:
 
 ```
-office:0151         212        338           —        —  Омлет зі шпинатом і сиром
-office:0152         205        277           —        —  Грецький йогурт з горіхами й медом
-office:0153         240        438           —        —  Салат з нутом і броколі
+office:0156         200        212         223    -4.8%  Салат по-грузинськи з горіховим соусом
+office:0157         200        209           —        —  Салат із помідорів з олією
 
-dishes: 12  with a published claim: 3  exceeding the 15% threshold: 1
+dishes: 16  with a published claim: 6  exceeding the 15% threshold: 1
+grams weighed: 12  estimated: 4  dishes carrying a declared substitution: 4
 catalog is internally consistent and every component resolves
 ```
 
@@ -259,12 +259,12 @@ uv run pytest -q
 Output — in full, exit code `0`:
 
 ```
-........................................................................ [ 23%]
-........................................................................ [ 46%]
-........................................................................ [ 69%]
-........................................................................ [ 92%]
-.........................                                                [100%]
-313 passed in <duration>
+........................................................................ [ 22%]
+........................................................................ [ 45%]
+........................................................................ [ 67%]
+........................................................................ [ 90%]
+..............................                                           [100%]
+318 passed in <duration>
 ```
 
 <a id="12"></a>
