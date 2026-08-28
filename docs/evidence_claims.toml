@@ -196,11 +196,17 @@ id = "one-value-traced-end-to-end"
 claim = "One value, traced the whole way: `weight_kg: 78` in `profile.md` becomes the argument `profile.weight_kg`, then the floor 1.8 × 78 = 140 g, then the flag `PROTEIN_FLOOR_BREACH`, then one line of the verdict — and `--dry-run` shows the diff without writing it."
 source = "`DEFENCE.md` — the 45-second trace, `TASKS.md` T46"
 requires = ["obsidian", "nutrilog"]
-command = "make agent-dry DAY=2026-08-23"
+command = "LLM_MODEL=replace-me uv run python -m agent --date 2026-08-23 --dry-run"
 must_match = [
   'PROTEIN_FLOOR_BREACH: 69\.4 г = 0\.89 г/кг, поріг 1\.8 г/кг \(140 г при 78 кг\)',
   '--dry-run: nothing was written',
 ]
+# The deterministic stub is forced here, and that is the point rather than a shortcut. The
+# value being traced is computed by `evaluate_daily_energy_model` from the profile — the
+# model neither produces it nor sees it. A live model only rewords the line around it, and
+# its wording differs between runs, so pinning this row to a provider would make it flap for
+# reasons that have nothing to do with the claim. It would also cost ~50 s and a completion
+# on every `make verify`. `make doctor` in row 14 is where the configured provider shows up.
 # Filtered rather than tailed: the tail of this run is the plan, and an excerpt that omits
 # the one line the claim is about proves nothing to a reader skimming the table.
 filter = 'PROTEIN_FLOOR_BREACH|> Вердикт \(version|dry-run: nothing'

@@ -31,6 +31,7 @@ journal line takes.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass, field
@@ -268,6 +269,41 @@ class StubModel:
 # ─── the real one ────────────────────────────────────────────────────────────
 
 
+def first_json_object(text: str) -> dict | None:
+    """The first JSON object in a reply, whatever the model wrapped it around it.
+
+    Why this is not `strip().removeprefix("```json").removesuffix("```")`
+    --------------------------------------------------------------------
+    That worked only when the reply was *exactly* a fenced block. A live model routinely
+    answers with the block **and** a paragraph explaining it, and then the closing fence is
+    no longer the last thing in the string: the suffix strip is a no-op, `json.loads` sees
+    trailing prose, and a perfectly good correction is discarded as unparseable. Every
+    correction came back as `give_up`, which reads exactly like a cautious model rather than
+    like a parser fault.
+
+    The stub never reached this line — it returns a `Correction` directly — so the first
+    real model to run was also the first caller to exercise it. Found on
+    `anthropic/claude-sonnet-4.5`, which answers with a fence followed by two sentences of
+    explanation, and on `openai/gpt-oss-120b`, which does the same.
+
+    `raw_decode` rather than a brace scan: it stops at the end of the first JSON value and
+    ignores whatever follows, and it counts braces inside strings correctly, which a manual
+    scan does not.
+    """
+    fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
+    for chunk in ([fenced.group(1)] if fenced else []) + [text]:
+        start = chunk.find("{")
+        if start == -1:
+            continue
+        try:
+            payload, _ = json.JSONDecoder().raw_decode(chunk[start:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict):
+            return payload
+    return None
+
+
 @dataclass
 class OpenRouterModel:
     """The live model, reached through OpenRouter.
@@ -324,15 +360,12 @@ class OpenRouterModel:
             ) from error
 
     def interpret(self, raw_text: str, reason: str, candidates: list[dict]) -> Correction:
-        import json
-
         prompt = json.dumps(
             {"line": raw_text, "reason": reason, "candidates": candidates}, ensure_ascii=False
         )
         reply = self._invoke(SYSTEM_INTERPRET, prompt)
-        try:
-            payload = json.loads(str(reply).strip().removeprefix("```json").removesuffix("```"))
-        except json.JSONDecodeError:
+        payload = first_json_object(str(reply))
+        if payload is None:
             # An unparseable correction is not a correction. Giving up leaves the entry in
             # `unresolved` with its reason, which is a better output than a guess.
             return Correction(give_up=True)

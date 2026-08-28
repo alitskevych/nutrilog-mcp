@@ -29,7 +29,7 @@ from agent.graph import (
     _profile_args,
     build_graph,
 )
-from agent.model import Correction, StubModel
+from agent.model import Correction, StubModel, first_json_object
 
 PROFILE = {"sex": "male", "age_years": 33, "height_cm": 181, "weight_kg": 78, "goal": "lose"}
 PANTRY = [{
@@ -479,3 +479,53 @@ def test_confirmation_pairs_split_on_the_last_equals_sign() -> None:
             assert "--confirm expects RAW=ID" in str(exit_)
         else:
             raise AssertionError(f"{bad!r} should not parse")
+
+
+# ─── what a live model actually replies ──────────────────────────────────────────
+#
+# Every case below is a real reply shape observed against a configured provider, not an
+# invented one. The parser these pin down replaced
+# `strip().removeprefix("```json").removesuffix("```")`, which only handled a reply that was
+# exactly a fenced block — and the stub returns a `Correction` directly, so nothing in the
+# suite reached that line until a real model ran. The failure was silent in the worst way:
+# every correction came back `give_up`, which reads as a cautious model rather than a
+# parser discarding good answers.
+
+
+def test_a_bare_json_object_parses() -> None:
+    assert first_json_object('{"give_up": true}') == {"give_up": True}
+
+
+def test_a_fenced_block_parses() -> None:
+    assert first_json_object('```json\n{"grams": 200}\n```') == {"grams": 200}
+
+
+def test_a_fenced_block_followed_by_prose_parses() -> None:
+    """The one that was broken. Verbatim shape from `anthropic/claude-sonnet-4.5`."""
+    reply = (
+        '```json\n{"resolved_id": "usda:171705", "fraction": 1.0}\n```\n\n'
+        "The line clearly indicates 1 whole avocado, and there is a perfect match candidate."
+    )
+    assert first_json_object(reply) == {"resolved_id": "usda:171705", "fraction": 1.0}
+
+
+def test_prose_before_the_object_parses() -> None:
+    assert first_json_object("Here is my answer:\n{\"fraction\": 0.5}") == {"fraction": 0.5}
+
+
+def test_a_brace_inside_a_string_does_not_end_the_object() -> None:
+    """Why `raw_decode` and not a brace scan: a manual counter stops at this `}`."""
+    assert first_json_object('{"note": "a } brace", "give_up": false}') == {
+        "note": "a } brace",
+        "give_up": False,
+    }
+
+
+def test_a_reply_with_no_object_is_none_rather_than_an_exception() -> None:
+    """`interpret` turns this into `give_up`, which leaves the entry unresolved with its reason."""
+    assert first_json_object("I cannot help with that.") is None
+
+
+def test_a_non_object_json_value_is_not_accepted() -> None:
+    """A bare list or number is not a correction, and must not be treated as one."""
+    assert first_json_object("[1, 2, 3]") is None

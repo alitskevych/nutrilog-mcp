@@ -17,12 +17,12 @@ the previous one. Run `make verify` a second time and it converges.
 
 | | |
 |---|---|
-| Generated at | 2026-08-28T11:14:36+00:00 |
+| Generated at | 2026-08-28T12:21:16+00:00 |
 | Claims | 18 |
 | Passed | 18 |
 | Failed | 0 |
 | Not captured | 0 |
-| Claims file digest | `318c0d4c3514` |
+| Claims file digest | `e1f4ae460135` |
 
 - `obsidian` — Obsidian with the plugin enabled, at `https://127.0.0.1:27124/mcp/`: **up**
 - `nutrilog` — the custom server (`make server`), at `http://127.0.0.1:8931/mcp`: **up**
@@ -259,12 +259,12 @@ uv run pytest -q
 Output — in full, exit code `0`:
 
 ```
-........................................................................ [ 24%]
-........................................................................ [ 48%]
-........................................................................ [ 72%]
-........................................................................ [ 96%]
-...........                                                              [100%]
-299 passed in <duration>
+........................................................................ [ 23%]
+........................................................................ [ 47%]
+........................................................................ [ 70%]
+........................................................................ [ 94%]
+..................                                                       [100%]
+306 passed in <duration>
 ```
 
 <a id="12"></a>
@@ -327,7 +327,7 @@ Output — lines matching `^\[|^summary|^ {9}(tools|endpoint|revision|custom ser
          endpoint   http://127.0.0.1:8931/mcp
          revision   2026-07-28  via server/discover
          tools      4, 4 with an output schema
-[STUB] inference provider
+[OK  ] inference provider
 [OK  ] agent dependencies
 summary  2/2 MCP connections up, 20 tools discovered
          custom server exposes 4 tools; every one declares an output schema
@@ -391,7 +391,7 @@ Output — in full, exit code `21`:
 
 ```
 read daily/2026-08-24.md: 3 journal lines, 9 policy fields, 9 supplements
-model: stub
+model: anthropic/claude-sonnet-4.5
 
 FAILED  NUTRILOG_TOOL_REFUSED  (exit 21)
   what   a tool on the custom server refused the call
@@ -411,7 +411,7 @@ profile.height_cm
 *Asserted in `DEFENCE.md` — the 45-second trace, `TASKS.md` T46.* ✅ pass
 
 ```bash
-make agent-dry DAY=2026-08-23
+LLM_MODEL=replace-me uv run python -m agent --date 2026-08-23 --dry-run
 ```
 
 Output — lines matching `PROTEIN_FLOOR_BREACH|> Вердикт \(version|dry-run: nothing`, exit code `0`:
